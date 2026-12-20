@@ -1,0 +1,24 @@
+# Pinned Halmos toolchain (Python 3.12 verified; Python 3.15 pre-release cannot bootstrap pip).
+#   uv venv --python 3.12 formal/.venv && uv pip install --python formal/.venv/bin/python -r formal/requirements.txt
+#
+# Foundry is a native binary and cannot be pinned through pip. Pinned version:
+#   forge 1.5.1-stable (b0a9dd9ceda36f63e2326ce530c10e6916f4b8a2)   ->   foundryup --install v1.5.1
+halmos==0.3.3
+z3-solver==4.12.6.0
+yices-solver==2.6.4.post23
+safe-pysha3==1.0.7
+sortedcontainers==2.4.0
+toml==0.10.2
+xxhash==4.1.0
+psutil==7.2.2
+python-dotenv==1.2.4
+requests==2.34.2
+rich==14.0.0
+eth-hash==0.8.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+urllib3==2.8.1
+markdown-it-py==4.4.0
+mdurl==0.1.2
+pygments==2.21.0

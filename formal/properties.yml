@@ -1,0 +1,38 @@
+# Machine-readable property catalogue for `protocol` (schema: cross-repo FV ADR).
+#
+# Rules:
+#   - IDs are `protocol/<AREA>-<NN>`; they never change meaning, retired IDs are marked, not reused.
+#   - This repo is public: `assumes` may only list public IDs (`protocol/...`) or `external:<name>` entries.
+#   - "proven" always means "proven within the recorded bounds".
+#   - Halmos tests are named `check_<AREA>_<NN>_<slug>`.
+#
+# kind:       rule | invariant | arithmetic | structural
+# method:     halmos | verus | fuzz | structural | out-of-scope
+# status:     todo | specified | proven | violated | out-of-scope
+#
+# The two rows below are FEASIBILITY SEEDS from the Halmos spike (#297), not the real catalogue (#296).
+# They exist to exercise the schema and the toolchain; area names and numbering are provisional.
+
+- id: protocol/CFG-01
+  statement: >-
+    OrionConfig.setMaxFulfillBatchSize can only be called successfully by the owner (any other caller reverts).
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: formal/test/Smoke.halmos.t.sol::check_CFG_01_setMaxFulfillBatchSize_onlyOwner
+
+- id: protocol/LO-01
+  statement: >-
+    LiquidityOrchestrator.pause can only be called successfully by the owner or the guardian (any other caller reverts).
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: formal/test/Probe.halmos.t.sol::check_LO_01_pause_onlyAdminOrGuardian
