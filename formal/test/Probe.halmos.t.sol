@@ -13,7 +13,7 @@ contract ProbeHalmosTest is FormalBase {
     }
 
     /// @dev Probe 1: symbolic amount through vault -> ERC20 (mapping slots) -> LO custody.
-    function check_probe_requestDeposit(uint256 assets) public {
+    function check_VLT_04_requestDeposit_accounting(uint256 assets) public {
         address investor = svm.createAddress("investor");
         hevm.assume(investor != address(0) && investor != address(lo) && investor != address(vault0));
         hevm.assume(assets > 0 && assets <= 1e30);
