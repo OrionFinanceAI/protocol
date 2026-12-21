@@ -57,4 +57,6 @@ cleanup() {
 trap cleanup EXIT
 
 # Reuse compiled artifacts and skip crytic-compile hardhat recompile path.
-"$SLITHER_BIN" "${SLITHER_ARGS[@]}" --ignore-compile --hardhat-ignore-compile
+# foundry.toml exists at the root (for Halmos, see formal/README.md); without this crytic-compile
+# auto-detects Foundry first and looks for out/build-info instead of the Hardhat artifacts.
+"$SLITHER_BIN" "${SLITHER_ARGS[@]}" --compile-force-framework hardhat --ignore-compile --hardhat-ignore-compile
