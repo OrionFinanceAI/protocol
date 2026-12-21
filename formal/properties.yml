@@ -32,6 +32,7 @@
 #   sp1-guest-buffer-accounting     proven bufferVariation / fees conserve underlying across the epoch
 #   sp1-guest-leg-order-stable      after a failed leg entry the re-proved leg arrays keep already-executed positions
 #   sp1-guest-skips-failed-tokens   tokens in the failed list are excluded from re-proved legs
+#   execution-adapter-reports-honestly  executed amounts returned by an adapter equal the token movements it caused
 #   automation-registry-live        some authorised caller keeps calling performUpkeep while an epoch is open
 #   vault-factories-honest          factories register each vault under the correct type, once
 #   vault-beacon-upgrade-governed   vault implementation upgrades go through a governed beacon owner
@@ -637,18 +638,28 @@
 
 - id: protocol/CUS-01
   statement: >-
-    Idle solvency: whenever the phase is Idle, underlying.balanceOf(LO) >= bufferAmount + pendingProtocolFees + sum over
-    registered vaults of (pendingVaultFees + pendingDeposit(all)). No tolerance is assumed; if rounding dust is found it
-    must be specified here, since the documentation gives none.
+    Underlying solvency at rest: in Idle and in StateCommitment, with S_U := underlying.balanceOf(LO) - (sum over
+    registered vaults of portfolio[underlying] + sum over decommissioned vaults of totalAssets + bufferAmount +
+    pendingProtocolFees + sum over registered and decommissioned vaults of (pendingVaultFees + pendingDeposit(all))),
+    S_U >= 0. No tolerance parameter is needed: anyone can donate underlying to the LO, which only increases S_U, so the
+    protocol-side statement is an inequality and the exact equality S_U == declared surplus is the operational check.
+    Vault-side escrow (totalPendingUnderlyingClaims) is held by the vaults and excluded. Transparent vaults only;
+    encrypted portfolios are ciphertext and are covered through the guest assumption. The same decomposition is checked
+    off-chain by the LO balance monitor.
   spec_ref: "docs/LiquidityOrchestrator.md"
   kind: invariant
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2, queue_len: 2 }
+  bounds: { vaults: 2, assets: 2, call_depth: 2, queue_len: 2, vault_kinds: "transparent" }
   assumes: ["external:erc20-standard", "external:sp1-guest-buffer-accounting", "external:sp1-verifier-sound"]
   guarantees: true
-  status: todo
+  status: specified
   test: null
-  existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts", "test/Accounting.test.ts"]
+  existing_tests:
+    [
+      "test/LiquidityOrchestratorBufferAccrual.test.ts",
+      "test/Accounting.test.ts",
+      "test/EpochStateCommitmentBinding.test.ts",
+    ]
 
 - id: protocol/CUS-02
   statement: >-
@@ -695,6 +706,63 @@
   status: todo
   test: null
   existing_tests: []
+
+- id: protocol/CUS-05
+  statement: >-
+    Surplus conservation per entrypoint: in Idle and StateCommitment, every protocol entrypoint of the LO, the vaults
+    and the config (depositLiquidity, withdrawLiquidity, claimProtocolFees, requestDeposit, cancelDepositRequest,
+    claimVaultFees, performUpkeep steps up to the seal, and the rest) leaves S_U (see protocol/CUS-01) unchanged; only a
+    direct token transfer into the LO changes it. Together with CUS-01 this makes the declared-surplus equality
+    meaningful.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, queue_len: 2 }
+  assumes: ["external:erc20-standard"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts", "test/reentrancy/CeiHardeningRegression.test.ts"]
+
+- id: protocol/CUS-06
+  statement: >-
+    Surplus conservation across an epoch: a complete epoch (Idle to Idle) leaves S_U unchanged, so equality with the
+    declared surplus holds again at the next Idle, with tolerance 0. Rounding must not leak dust into or out of S_U.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 8, queue_len: 2, minibatch: "1" }
+  assumes:
+    [
+      "external:erc20-standard",
+      "external:sp1-guest-buffer-accounting",
+      "external:sp1-guest-commitment-honest",
+      "external:sp1-verifier-sound",
+    ]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts", "test/orchestrator/Orchestrators.test.ts"]
+
+- id: protocol/CUS-07
+  statement: >-
+    Leg-token solvency and conservation: in Idle and StateCommitment, for every whitelisted non-underlying asset t, S_t
+    := balanceOf(LO, t) - (sum over registered vaults of portfolio[t]) satisfies S_t >= 0 and is unchanged by every
+    protocol entrypoint; the exact equality S_t == declared surplus is the operational check.
+  spec_ref: null
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2, vault_kinds: "transparent" }
+  assumes:
+    [
+      "external:sp1-guest-commitment-honest",
+      "external:sp1-verifier-sound",
+      "external:execution-adapter-reports-honestly",
+    ]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
 
 - id: protocol/VLT-01
   statement: >-
