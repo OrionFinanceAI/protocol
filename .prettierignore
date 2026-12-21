@@ -27,3 +27,7 @@ LICENSE
 LICENSE.*
 *.license
 .coderabbit/solidity-auditor
+
+# formal verification outputs
+formal/out
+formal/cache

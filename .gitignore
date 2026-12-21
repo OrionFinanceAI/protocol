@@ -43,3 +43,8 @@ diagram.mmd
 /.pnpm-store/
 /npm/
 /project/
+
+# formal verification (Halmos / Foundry)
+formal/out
+formal/cache
+formal/.venv
