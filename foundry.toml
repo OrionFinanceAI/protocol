@@ -1,0 +1,21 @@
+# Foundry config used ONLY for formal verification (Halmos). Hardhat remains the
+# primary build/test toolchain; compiler settings below mirror hardhat.config.ts.
+[profile.default]
+src = "contracts"
+test = "formal/test"
+out = "formal/out"
+cache_path = "formal/cache"
+libs = ["node_modules"]
+solc_version = "0.8.34"
+optimizer = true
+optimizer_runs = 10
+via_ir = true
+evm_version = "cancun"
+bytecode_hash = "none"
+remappings = [
+  "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
+  "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
+]
+
+[lint]
+lint_on_build = false

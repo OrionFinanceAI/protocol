@@ -1,0 +1,10 @@
+# Halmos config (https://github.com/a16z/halmos). Run from repo root: `halmos` (see formal/README.md).
+[global]
+root = "."
+forge-build-out = "formal/out"
+function = "check_"
+loop = 3
+storage-layout = "solidity"
+statistics = true
+solver-timeout-assertion = 60000
+solver-timeout-branching = 1000
