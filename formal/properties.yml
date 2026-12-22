@@ -1089,19 +1089,17 @@
 # Tracked in #307
 - id: protocol/FEE-03
   statement: >-
-    Vault fee rates have no on-chain maximum (decision on #307, 2026-12-22): any uint16 basis-point performance and
-    management rate is accepted at creation and in updateFeeModel (the stale "capped by protocol limits" NatSpec is left
-    as is). The depositor safeguard is the fee-change cooldown (FEE-01). Retired as a verification target; the ID is
-    kept and not reused.
+    Vault performance and management fee rates are each at most 10_000 basis points: vault creation and updateFeeModel
+    revert with InvalidArguments above it (#307). Models set before this check are not rewritten.
   spec_ref: null
   kind: invariant
-  method: out-of-scope
-  bounds: {}
+  method: halmos
+  bounds: { vaults: 1, call_depth: 2 }
   assumes: []
-  guarantees: false
-  status: out-of-scope
+  guarantees: true
+  status: specified
   test: null
-  existing_tests: ["test/VaultFeeRatesNoCap.test.ts", "test/FeeCooldown.test.ts"]
+  existing_tests: ["test/VaultFeeRatesCap.test.ts", "test/FeeCooldown.test.ts"]
 
 - id: protocol/FEE-04
   statement: >-

@@ -1,7 +1,6 @@
 /**
- * Vault fee rates have no on-chain maximum (#307, decision: no cap; the NatSpec used to claim "capped by protocol
- * limits"). These tests pin the actual behaviour: any uint16 basis-point rate is accepted at creation and in
- * updateFeeModel, and the fee-change cooldown is the safeguard (new rates are not active until it elapses).
+ * Vault fee rates are capped at 10_000 bps (100%) each, at creation and in updateFeeModel (#307). The fee-change
+ * cooldown still delays any new rate.
  */
 import { expect } from "chai";
 import { ethers, networkHelpers } from "./helpers/hh";
@@ -11,9 +10,10 @@ import type { EpochFixture } from "./helpers/epochFixture";
 import { resetNetwork } from "./helpers/resetNetwork";
 
 const UINT16_MAX = 65_535n;
+const MAX_RATE = 10_000n;
 const HIGH_WATER_MARK = 3;
 
-describe("Vault fee rates: no on-chain cap, cooldown is the safeguard (#307)", function () {
+describe("Vault fee rates are capped at 100% (#307)", function () {
   let f: EpochFixture;
 
   before(async function () {
@@ -53,25 +53,40 @@ describe("Vault fee rates: no on-chain cap, cooldown is the safeguard (#307)", f
     )) as unknown as OrionTransparentVault;
   }
 
-  it("accepts the maximum uint16 rates at creation (above 100%)", async function () {
-    const vault = await createVault(UINT16_MAX, UINT16_MAX);
+  it("accepts rates of exactly 100% at creation", async function () {
+    const vault = await createVault(MAX_RATE, MAX_RATE);
     const model = await vault.activeFeeModel();
-    expect(model.performanceFee).to.equal(UINT16_MAX);
-    expect(model.managementFee).to.equal(UINT16_MAX);
+    expect(model.performanceFee).to.equal(MAX_RATE);
+    expect(model.managementFee).to.equal(MAX_RATE);
   });
 
-  it("accepts the maximum uint16 rates in updateFeeModel, but only activates them after the cooldown", async function () {
-    const vault = await createVault(1_000n, 100n);
-    await vault.connect(f.manager).updateFeeModel(HIGH_WATER_MARK, UINT16_MAX, UINT16_MAX);
+  it("rejects either rate above 100% at creation", async function () {
+    for (const [perf, mgmt] of [
+      [MAX_RATE + 1n, 0n],
+      [0n, MAX_RATE + 1n],
+      [UINT16_MAX, UINT16_MAX],
+    ]) {
+      await expect(createVault(perf, mgmt)).to.be.revert(ethers);
+    }
+  });
 
-    const during = await vault.activeFeeModel();
-    expect(during.performanceFee).to.equal(1_000n);
-    expect(during.managementFee).to.equal(100n);
+  it("rejects either rate above 100% in updateFeeModel, and delays a valid one by the cooldown", async function () {
+    const vault = await createVault(1_000n, 100n);
+    for (const [perf, mgmt] of [
+      [MAX_RATE + 1n, 0n],
+      [0n, MAX_RATE + 1n],
+    ]) {
+      await expect(vault.connect(f.manager).updateFeeModel(HIGH_WATER_MARK, perf, mgmt)).to.be.revertedWithCustomError(
+        vault,
+        "InvalidArguments",
+      );
+    }
+
+    await vault.connect(f.manager).updateFeeModel(HIGH_WATER_MARK, MAX_RATE, MAX_RATE);
+    expect((await vault.activeFeeModel()).performanceFee).to.equal(1_000n);
 
     await networkHelpers.time.increase(Number(await f.config.feeChangeCooldownDuration()) + 1);
-    const after = await vault.activeFeeModel();
-    expect(after.performanceFee).to.equal(UINT16_MAX);
-    expect(after.managementFee).to.equal(UINT16_MAX);
+    expect((await vault.activeFeeModel()).performanceFee).to.equal(MAX_RATE);
   });
 
   it("only the manager can change the rates", async function () {
