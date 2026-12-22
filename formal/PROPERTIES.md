@@ -5,7 +5,7 @@
 Source of truth: [`properties.yml`](properties.yml) (issue #296). Status and method definitions are in its header.
 Every proof is bounded: `bounds` records what each property is checked at.
 
-80 properties. Status: 77 specified, 3 todo. Method: 6 fuzz, 72 halmos, 2 structural.
+80 properties. Status: 1 out-of-scope, 77 specified, 2 todo. Method: 6 fuzz, 71 halmos, 1 out-of-scope, 2 structural.
 
 ## CFG: OrionConfig
 
@@ -110,7 +110,7 @@ Every proof is bounded: `bounds` records what each property is checked at.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | FEE-01 | Vault fee cooldown: after updateFeeModel at time t, activeFeeModel() returns the previously active model for every timestamp < t + feeChangeCooldownDuration and the new model from then on; an update during a cooldown replaces the pending model and keeps the model that was active before the first update as the fallback. | rule | halmos | vaults=1, call_depth=2 | - | specified | `test/FeeCooldown.test.ts` |
 | FEE-02 | Protocol fee cooldown: activeProtocolFees() returns the previously active pair for every timestamp < t + feeChangeCooldownDuration after updateProtocolFees at t, and the new pair afterwards. | rule | halmos | call_depth=2 | - | specified | `test/FeeCooldown.test.ts` |
-| FEE-03 | Vault fee rates never exceed a configured maximum. The maximum is NOT yet defined: the NatSpec of updateFeeModel says rates are 'capped by protocol limits', but no limit is specified or enforced for performanceFee and managementFee (both uint16 basis points). The cap must be fixed before this can be verified. | invariant | halmos | vaults=1, call_depth=2 | - | todo | `test/FeeCooldown.test.ts` |
+| FEE-03 | Vault fee rates have no on-chain maximum (decision on #307, 2026-12-22): any uint16 basis-point performance and management rate is accepted at creation and in updateFeeModel, and the documentation now says so. The depositor safeguard is the fee-change cooldown (FEE-01). Retired as a verification target; the ID is kept and not reused. | invariant | out-of-scope | - | - | out-of-scope | `test/VaultFeeRatesNoCap.test.ts`, `test/FeeCooldown.test.ts` |
 | FEE-04 | Protocol fee maxima: nettingFeeCoefficient <= 1_000 and rsFeeCoefficient <= 2_000 bps, for both the stored and the previously active values, after any call sequence (including the values still scheduled). | invariant | halmos | call_depth=3 | - | specified | `test/FeeCooldown.test.ts`, `test/OrionConfigVault.test.ts` |
 | FEE-05 | High-water mark monotonicity: feeModel.highWaterMark and oldFeeModel.highWaterMark never decrease; they are raised to the current share price by updateVaultState and are not reset by updateFeeModel. | invariant | halmos | vaults=1, call_depth=3 | - | specified | `test/Accounting.test.ts`, `test/FeeCooldown.test.ts` |
 | FEE-06 | Vault fee accounting: accrueVaultFees(m, p) increases pendingVaultFees by exactly m + p; claimVaultFees(a) requires a <= pendingVaultFees, decreases it by exactly a and makes the LO pay exactly a to manager(); the manager cannot claim more than accrued. | rule | halmos | vaults=2, call_depth=2 | external:erc20-standard, external:sp1-guest-commitment-honest | specified | `test/Accounting.test.ts`, `test/LiquidityOrchestratorBufferAccrual.test.ts` |

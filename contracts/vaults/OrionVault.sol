@@ -581,7 +581,8 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
     /// @param performanceFee The performance fee
     /// @param managementFee The management fee
     /// @dev Only vault manager can update fee model parameters
-    ///      Performance and management fees are capped by protocol limits
+    ///      No maximum is enforced on the rates on-chain (uint16 basis points, applied at creation and here);
+    ///      depositors are protected by the fee-change cooldown only: new rates take effect after it elapses
     ///      New fees take effect after cooldown period to protect depositors
     function updateFeeModel(uint8 feeType, uint16 performanceFee, uint16 managementFee) external onlyManager {
         if (!config.isSystemIdle()) revert ErrorsLib.SystemNotIdle();
