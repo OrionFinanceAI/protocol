@@ -66,7 +66,7 @@ describe("Vault fee rates are capped at 100% (#307)", function () {
       [0n, MAX_RATE + 1n],
       [UINT16_MAX, UINT16_MAX],
     ]) {
-      await expect(createVault(perf, mgmt)).to.be.revert(ethers);
+      await expect(createVault(perf, mgmt)).to.be.revertedWithCustomError(f.factory, "InvalidArguments");
     }
   });
 

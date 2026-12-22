@@ -200,9 +200,11 @@
 
 - id: protocol/CFG-12
   statement: >-
-    Ownership is two-step: owner() changes only through acceptOwnership() by the pending owner nominated by the previous
-    owner; transferOwnership alone never changes owner(). Because the LO, registry and factories read owner() from
-    OrionConfig, the LO admin is by construction the config owner at all times.
+    Ownership transfer is two-step: owner() changes to a non-zero address only through acceptOwnership() by the pending
+    owner nominated by the previous owner; transferOwnership alone never changes owner(). The one exception is the
+    inherited renounceOwnership(), which the owner can call to set owner() to address(0) in a single step (irreversible;
+    owner-only functions are then unusable). Because the LO, registry and factories read owner() from OrionConfig, the
+    LO admin is by construction the config owner at all times.
   spec_ref: "docs/OrionConfig.md"
   kind: rule
   method: halmos
@@ -418,8 +420,9 @@
 - id: protocol/LO-08
   statement: >-
     In Idle with block.timestamp <= next update time performUpkeep changes no state; in Idle when due but with no
-    registered vault it changes only the next update time (to now + epochDuration); checkUpkeep() agrees with whether a
-    call would start an epoch.
+    registered vault it changes only the next update time (to now + epochDuration) and the phase stays Idle;
+    checkUpkeep() in Idle is exactly "block.timestamp > next update time", i.e. it signals that upkeep is due, not that
+    an epoch will start (with an empty registry the due call only reschedules); outside Idle it is true.
   spec_ref: null
   kind: rule
   method: halmos
