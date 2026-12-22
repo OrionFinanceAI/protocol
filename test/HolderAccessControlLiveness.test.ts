@@ -17,7 +17,8 @@ const RETURN_TRUE = "0x60015f5260205ff3"; // returns one word = 1
 const RETURN_TWO = "0x60025f5260205ff3"; // returns one word = 2 (not a canonical bool)
 const RETURN_TWO_WORDS = "0x60015f52600160205260405ff3"; // returns (1, 1): too long
 const RETURN_EMPTY = "0x00"; // STOP: succeeds with empty return data
-const RETURN_LARGE = "0x62018000 5ff3".replace(" ", ""); // returns 96 KiB of zeros (return-data bomb)
+const RETURN_LARGE = "0x620180005ff3"; // returns 96 KiB of zeros (return-data bomb)
+const RETURN_HUGE = "0x620300005ff3"; // returns 192 KiB of zeros (about the most 100k gas can pay for)
 
 describe("Holder access-control liveness (#306)", function () {
   let f: EpochFixture;
@@ -125,6 +126,22 @@ describe("Holder access-control liveness (#306)", function () {
     });
   });
 
+  it("an oversized answer costs the settlement no more than an empty one (return data is capped at one word)", async function () {
+    await driveToVaultOperations();
+    const snapshot = await networkHelpers.takeSnapshot();
+    const gasFor = async (code: string) => {
+      await networkHelpers.setCode(await acl.getAddress(), code);
+      const payload = await f.committedPayload({ vaults: [{ ...emptyVaultState(), finalTotalAssets: DEPOSIT }] });
+      return (await (await f.perform(payload)).wait())!.gasUsed;
+    };
+    const empty = await gasFor(RETURN_EMPTY);
+    await snapshot.restore();
+    const huge = await gasFor(RETURN_HUGE);
+    // The callee's own memory expansion is paid inside the 100k cap; the caller must not pay again to copy it.
+    expect(huge - empty).to.be.lt(110_000n);
+    expect(await vault.pendingShareClaim(f.user.address)).to.be.gt(0n);
+  });
+
   it("the same safe check applies to new requests: requestDeposit is refused cleanly and maxDeposit is 0", async function () {
     await networkHelpers.setCode(await acl.getAddress(), ALWAYS_REVERT);
 
@@ -145,7 +162,7 @@ describe("Holder access-control liveness (#306)", function () {
     const escrowed = await vault.pendingShareClaim(f.user.address);
     expect(escrowed).to.be.gt(0n);
 
-    await expect(vault.connect(f.user).claimShares()).to.be.rejected; // still broken: only this user is affected
+    await expect(vault.connect(f.user).claimShares()).to.be.revertedWithCustomError(vault, "ShareHoldNotAllowed"); // still broken: only this user is affected
     await networkHelpers.setCode(await acl.getAddress(), code);
     await vault.connect(f.user).claimShares();
 

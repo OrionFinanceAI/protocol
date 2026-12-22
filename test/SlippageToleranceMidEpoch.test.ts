@@ -119,5 +119,10 @@ describe("Slippage tolerance mid-epoch semantics (#309)", function () {
     await f.lo.setSlippageTolerance(0); // would reject token 0, but it is already done
     expect(await f.lo.completedInCurrentMinibatch()).to.equal(1n);
     expect(await f.lo.getFailedEpochTokens()).to.deep.equal([await tokens[1].getAddress()]);
+
+    // Resume with the re-derived commitment; the guest drops the failed token, the executed prefix is skipped.
+    await f.perform(await sellPayload([0]));
+    expect(await f.lo.getFailedEpochTokens()).to.deep.equal([await tokens[1].getAddress()]);
+    expect(await f.lo.currentPhase()).to.equal(PHASE.BuyingLeg);
   });
 });

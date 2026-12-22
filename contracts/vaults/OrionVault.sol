@@ -490,10 +490,19 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
 
     function _holderAccessControlAllows(address account) internal view returns (bool) {
         if (holderAccessControl == address(0)) return true;
-        (bool success, bytes memory ret) = holderAccessControl.staticcall{ gas: 100_000 }(
-            abi.encodeCall(IOrionHolderAccessControl.canHoldShares, (account))
-        );
-        return success && ret.length == 32 && abi.decode(ret, (uint256)) == 1;
+        bytes memory callData = abi.encodeCall(IOrionHolderAccessControl.canHoldShares, (account));
+        address target = holderAccessControl;
+        bool success;
+        uint256 size;
+        uint256 answer;
+        // Copy at most one word of return data, so an oversized answer cannot cost the caller memory-expansion gas.
+        // solhint-disable-next-line no-inline-assembly
+        assembly ("memory-safe") {
+            success := staticcall(100000, target, add(callData, 0x20), mload(callData), 0x00, 0x20)
+            size := returndatasize()
+            answer := mload(0x00)
+        }
+        return success && size == 32 && answer == 1;
     }
 
     function _canRequestDeposit(address account) internal view returns (bool) {

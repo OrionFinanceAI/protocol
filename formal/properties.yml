@@ -823,9 +823,10 @@
 
 - id: protocol/VLT-04
   statement: >-
-    Deposit queue conservation: requestDeposit(a) on behalf of u increases pendingDepositOf(u) by exactly a and moves
-    exactly a underlying from the payer to the LO; no other function increases a pending deposit; pendingDeposit(k)
-    equals the sum of the first min(len, k) entries.
+    Deposit queue conservation: requestDeposit(a) (beneficiary msg.sender) and requestDepositFor(u, a) increase
+    pendingDepositOf of the beneficiary by exactly a and move exactly a underlying from the payer (msg.sender) to the
+    LO; no other function increases a pending deposit; pendingDeposit(k) equals the sum of the first min(len, k)
+    entries.
   spec_ref: null
   kind: rule
   method: halmos

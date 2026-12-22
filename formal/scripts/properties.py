@@ -34,8 +34,26 @@ AREAS = {
 }
 
 
+class UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that rejects duplicate mapping keys at every nesting level (PyYAML silently keeps the last)."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=True)
+            if key in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"duplicate key {key!r}", key_node.start_mark
+                )
+            seen.add(key)
+        return super().construct_mapping(node, deep)
+
+
 def load():
-    rows = yaml.safe_load(SRC.read_text())
+    try:
+        rows = yaml.load(SRC.read_text(), Loader=UniqueKeyLoader)
+    except yaml.YAMLError as e:
+        sys.exit(f"properties.yml: {e}")
     if not isinstance(rows, list):
         sys.exit("properties.yml must be a list")
     return rows
@@ -43,6 +61,9 @@ def load():
 
 def validate(rows):
     errs = []
+    bad = [n for n, r in enumerate(rows) if not isinstance(r, dict)]
+    if bad:
+        return [f"row {n}: must be a mapping" for n in bad]
     ids = [r.get("id") for r in rows]
     for dup, n in Counter(ids).items():
         if n > 1:
@@ -53,6 +74,21 @@ def validate(rows):
         for k in REQUIRED:
             if k not in r:
                 errs.append(f"{i}: missing field {k}")
+        if not isinstance(r.get("id"), str) or not isinstance(r.get("statement"), str):
+            errs.append(f"{i}: id and statement must be strings")
+            continue
+        if not isinstance(r.get("bounds"), dict):
+            errs.append(f"{i}: bounds must be a mapping (use {{}} for none)")
+            continue
+        for k in ("assumes", "existing_tests"):
+            v = r.get(k, [])
+            if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+                errs.append(f"{i}: {k} must be a list of strings")
+        if any(e.startswith(f"{i}: ") and "must be" in e for e in errs):
+            continue
+        if r.get("test") is not None and not isinstance(r.get("test"), str):
+            errs.append(f"{i}: test must be a string or null")
+            continue
         m = ID_RE.match(str(i))
         if not m:
             errs.append(f"{i}: id must match protocol/<AREA>-<NN>")
@@ -79,13 +115,15 @@ def validate(rows):
                 errs.append(f"{i}: assumption {a!r} must be protocol/<ID> or external:<name>")
         test = r.get("test")
         if test:
-            path, _, fn = test.partition("::")
+            path, sep, fn = test.partition("::")
             f = ROOT / path
             if not f.is_file():
                 errs.append(f"{i}: test file {path} not found")
-            elif fn and fn not in f.read_text():
-                errs.append(f"{i}: test function {fn} not found in {path}")
-            elif fn and not fn.startswith("check_" + m.group(1) + "_" + m.group(2) + "_" if m else "check_"):
+            elif r.get("method") == "halmos" and not (sep and fn):
+                errs.append(f"{i}: halmos test must be <file>::<function>")
+            elif fn and not re.search(rf"\bfunction\s+{re.escape(fn)}\s*\(", f.read_text()):
+                errs.append(f"{i}: test function {fn} is not declared in {path}")
+            elif fn and m and not fn.startswith(f"check_{m.group(1)}_{m.group(2)}_"):
                 errs.append(f"{i}: test name must start with check_<AREA>_<NN>_")
         if r.get("status") == "proven" and not test:
             errs.append(f"{i}: proven requires a test")
