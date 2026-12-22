@@ -434,7 +434,8 @@
 - id: protocol/LO-09
   statement: >-
     While the phase is not Idle, depositLiquidity, withdrawLiquidity, updateEpochDuration, updateExecutionMinibatchSize,
-    updateMinibatchSize, updateCommitmentMinibatchSize and setTargetBufferRatio revert.
+    updateMinibatchSize, updateCommitmentMinibatchSize and setTargetBufferRatio revert. setSlippageTolerance is
+    deliberately not in this list (decision on #309).
   spec_ref: null
   kind: rule
   method: halmos
@@ -629,7 +630,9 @@
 - id: protocol/LO-22
   statement: >-
     Slippage envelope: a sell is accepted only if executed >= floor(est * (BPS - tol) / BPS); a buy approval to the
-    adapter never exceeds floor(est * (BPS + tol) / BPS); slippageTolerance <= 10_000 always.
+    adapter never exceeds floor(est * (BPS + tol) / BPS); slippageTolerance <= 10_000 always. slippageTolerance is read
+    live when each entry executes and may be changed by the owner in any phase (decision on #309: intended); entries
+    already executed or already failed are unaffected.
   spec_ref: null
   kind: arithmetic
   method: fuzz
@@ -638,7 +641,7 @@
   guarantees: true
   status: specified
   test: null
-  existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
+  existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/LiquidityOrchestratorSlippage.test.ts"]
 
 - id: protocol/CUS-01
   statement: >-
@@ -1213,7 +1216,7 @@
     ordered left fold over vaultsEpoch of keccak(prev, vaultLeaf), assetsHash the ordered fold over whitelisted assets
     of keccak(prev, keccak(asset, price)), and protocolStateHash covers the fee coefficients, batch and buffer
     parameters, decimals, whitelist, failed tokens, buffers and the LO underlying balance. Checked against the
-    independent TypeScript encoder.
+    independent TypeScript encoder. slippageTolerance is deliberately not part of protocolStateHash (decision on #309).
   spec_ref: null
   kind: structural
   method: fuzz
@@ -1222,13 +1225,19 @@
   guarantees: true
   status: specified
   test: null
-  existing_tests: ["test/EpochStateCommitmentBinding.test.ts", "test/helpers/protocolStateHash.ts"]
+  existing_tests:
+    [
+      "test/SlippageToleranceMidEpoch.test.ts",
+      "test/EpochStateCommitmentBinding.test.ts",
+      "test/helpers/protocolStateHash.ts",
+    ]
 
 # Tracked in #309
 - id: protocol/COM-06
   statement: >-
     Epoch snapshots are frozen: from StateCommitment start until the epoch ends, vaultsEpoch, the epoch prices, the
     active protocol fee coefficients and the vault fee models cannot be changed by any call other than performUpkeep.
+    slippageTolerance is deliberately not an epoch snapshot: it is read live at execution time (decision on #309).
   spec_ref: null
   kind: rule
   method: halmos
@@ -1237,4 +1246,4 @@
   guarantees: true
   status: specified
   test: null
-  existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
+  existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/EpochStateCommitmentBinding.test.ts"]
