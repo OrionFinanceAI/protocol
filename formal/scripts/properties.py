@@ -86,8 +86,9 @@ def validate(rows):
                 errs.append(f"{i}: {k} must be a list of strings")
         if any(e.startswith(f"{i}: ") and "must be" in e for e in errs):
             continue
-        if r.get("test") is not None and not isinstance(r.get("test"), str):
-            errs.append(f"{i}: test must be a string or null")
+        t = r.get("test")
+        if t is not None and not (isinstance(t, str) or (isinstance(t, list) and t and all(isinstance(x, str) for x in t))):
+            errs.append(f"{i}: test must be a string, a non-empty list of strings, or null")
             continue
         m = ID_RE.match(str(i))
         if not m:
@@ -114,17 +115,20 @@ def validate(rows):
                 # public repo: no other repo's IDs, only protocol/... and external:<name>
                 errs.append(f"{i}: assumption {a!r} must be protocol/<ID> or external:<name>")
         test = r.get("test")
-        if test:
-            path, sep, fn = test.partition("::")
+        for one in ([test] if isinstance(test, str) else test or []):
+            path, sep, fn = one.partition("::")
             f = ROOT / path
+            prefixes = (f"check_{m.group(1)}_{m.group(2)}_",) if m else ()
+            if r.get("method") == "fuzz" and m:
+                prefixes += (f"testFuzz_{m.group(1)}_{m.group(2)}_",)
             if not f.is_file():
                 errs.append(f"{i}: test file {path} not found")
-            elif r.get("method") == "halmos" and not (sep and fn):
-                errs.append(f"{i}: halmos test must be <file>::<function>")
+            elif r.get("method") in ("halmos", "fuzz") and not (sep and fn):
+                errs.append(f"{i}: {r.get('method')} test must be <file>::<function>")
             elif fn and not re.search(rf"\bfunction\s+{re.escape(fn)}\s*\(", f.read_text()):
                 errs.append(f"{i}: test function {fn} is not declared in {path}")
-            elif fn and m and not fn.startswith(f"check_{m.group(1)}_{m.group(2)}_"):
-                errs.append(f"{i}: test name must start with check_<AREA>_<NN>_")
+            elif fn and m and not fn.startswith(prefixes):
+                errs.append(f"{i}: test name must start with {' or '.join(prefixes)}")
         if r.get("status") == "proven" and not test:
             errs.append(f"{i}: proven requires a test")
         for t in r.get("existing_tests") or []:
@@ -159,7 +163,8 @@ def render(rows):
         lines += [f"## {area}: {title}", "", "| ID | Statement | Kind | Method | Bounds | Assumes | Status | Existing tests |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
         for r in sel:
             bounds = ", ".join(f"{k}={v}" for k, v in (r["bounds"] or {}).items()) or "-"
-            test = f" Test: `{r['test']}`." if r["test"] else ""
+            tests = [r["test"]] if isinstance(r["test"], str) else r["test"] or []
+            test = " Test: " + ", ".join(f"`{t}`" for t in tests) + "." if tests else ""
             lines.append(
                 "| {id} | {st}{test} | {kind} | {method} | {bounds} | {assumes} | {status} | {ex} |".format(
                     id=r["id"].split("/")[1],
