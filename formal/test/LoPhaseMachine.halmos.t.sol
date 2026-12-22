@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 pragma solidity ^0.8.34;
 
-import { LoBase } from "./LoBase.sol";
+import { LoBase, FormalVault, FormalHolderAcl } from "./LoBase.sol";
 import { ILiquidityOrchestrator } from "../../contracts/interfaces/ILiquidityOrchestrator.sol";
 import { IExecutionAdapter } from "../../contracts/interfaces/IExecutionAdapter.sol";
 import { LiquidityOrchestrator } from "../../contracts/LiquidityOrchestrator.sol";
+import { EventsLib } from "../../contracts/libraries/EventsLib.sol";
 
 /// @notice Phase-machine proofs for the LiquidityOrchestrator (#297). Phase numbering: 0 Idle, 1 StateCommitment,
 ///         2 SellingLeg, 3 BuyingLeg, 4 ProcessVaultOperations. Every test starts from a state reached through real
@@ -84,6 +85,32 @@ contract LoPhaseMachineHalmosTest is LoBase {
         hevm.prank(address(vault0));
         (ok, ) = address(lo).call(abi.encodeCall(lo.withdraw, (amount, user)));
         assert(!ok);
+    }
+
+    /// @dev LO-05 with a decommissioned vault (reached through the real flow: `removeOrionVault`, then an epoch whose
+    ///      final vault state is empty). `withdraw` now works for that vault and for no one else; the three payout
+    ///      callbacks work for the decommissioned and the registered vault and for no one else.
+    function check_LO_05_callbackGatingDecommissioned(address caller, address user, uint256 amount) public {
+        hevm.assume(amount > 0 && amount <= EST && user != address(0) && user != address(lo));
+        _decommissionThroughEpoch(address(vault0));
+        assert(config.isDecommissionedVault(address(vault0)) && !config.isOrionVault(address(vault0)));
+        assert(config.isOrionVault(address(vault1)));
+        underlying.mint(address(lo), 10 * EST);
+
+        bool isVault = caller == address(vault0) || caller == address(vault1);
+
+        hevm.prank(caller);
+        (bool ok, ) = address(lo).call(abi.encodeCall(lo.returnDepositFunds, (user, amount)));
+        assert(ok == isVault);
+        hevm.prank(caller);
+        (ok, ) = address(lo).call(abi.encodeCall(lo.transferRedemptionFunds, (user, amount)));
+        assert(ok == isVault);
+        hevm.prank(caller);
+        (ok, ) = address(lo).call(abi.encodeCall(lo.transferVaultFees, (amount)));
+        assert(ok == isVault);
+        hevm.prank(caller);
+        (ok, ) = address(lo).call(abi.encodeCall(lo.withdraw, (amount, user)));
+        assert(ok == (caller == address(vault0)));
     }
 
     /// @dev LO-03: the owner-only LO entrypoints revert for every other caller (updateEpochDuration also admits the
@@ -233,6 +260,137 @@ contract LoPhaseMachineHalmosTest is LoBase {
         assert(_phase() == (due ? 1 : 0));
     }
 
+    /// @dev LO-11: the commitment cursor. Both vaults have a symbolic non-empty deposit queue. After every call of
+    ///      StateCommitment the cursor is min(previous + size, N), the running fold equals the independently
+    ///      recomputed left fold of exactly the first `cursor` leaves (so no leaf is folded twice, skipped or reordered),
+    ///      the phase leaves StateCommitment exactly when the cursor reaches N, and the sealed commitment equals the
+    ///      commitment recomputed from the public getters.
+    function check_LO_11_commitmentCursor(uint8 size, uint256 a0, uint256 a1) public {
+        hevm.assume(size >= 1 && size <= 2);
+        uint256 minDeposit = config.minDepositAmount();
+        hevm.assume(a0 > 0 && a1 > 0 && a0 >= minDeposit && a0 <= EST && a1 >= minDeposit && a1 <= EST);
+        hevm.prank(OWNER);
+        lo.updateCommitmentMinibatchSize(size);
+        _queueDeposit(vault0, address(0xB0B), a0);
+        _queueDeposit(vault1, address(0xCAFE), a1);
+        _toStateCommitment();
+        assert(_cursor() == 0 && _partialHash() == bytes32(0));
+
+        if (size == 1) _commitmentWalk(1);
+        else _commitmentWalk(2);
+    }
+
+    function _commitmentWalk(uint256 size) internal {
+        uint256 n = lo.getEpochState().vaultsEpoch.length;
+        assert(n == 2);
+        uint256 folded;
+        while (_phase() == 1) {
+            assert(_performBare());
+            folded = folded + size > n ? n : folded + size;
+            assert(_cursor() == folded);
+            assert(_partialHash() == _expectedFold(folded));
+            assert(_phase() == (folded == n ? 2 : 1));
+        }
+        assert(folded == n);
+        assert(
+            lo.getEpochState().epochStateCommitment ==
+                keccak256(abi.encode(_expectedProtocolHash(), _expectedAssetsHash(), _expectedFold(n)))
+        );
+    }
+
+    /// @dev LO-20: vault operations with non-empty queues and hostile recipients. Epoch 1 turns the deposits of
+    ///      user `u` (vault0, symbolic address) and a fixed user (vault1) into shares. Before epoch 2, `u` has a
+    ///      redeem request pending (vault0) and a new deposit is queued (vault1); then the vault1 holder ACL answers
+    ///      with a symbolic behaviour (true, false, revert, empty, oversized, not a bool) and `u` may be denylisted by
+    ///      the underlying. Epoch 2 returns to Idle in ceil(N / size) calls, with all queues drained, the redemption
+    ///      either paid or escrowed for `u`, and the new shares either minted or escrowed for the depositor.
+    function check_LO_20_vaultOperationsLiveness(address u, uint8 aclMode, bool denylisted, uint8 size) public {
+        hevm.assume(aclMode < 6 && size >= 1 && size <= 2);
+        if (size == 1) _vaultOperationsLiveness(u, aclMode, denylisted, 1);
+        else _vaultOperationsLiveness(u, aclMode, denylisted, 2);
+    }
+
+    function _vaultOperationsLiveness(address u, uint8 aclMode, bool denylisted, uint8 size) internal {
+        hevm.assume(u != address(0) && u != address(lo) && u != address(vault0) && u != address(vault1));
+        hevm.assume(u != address(config) && u != address(underlying) && u != OWNER && u != address(0xCAFE));
+        hevm.prank(OWNER);
+        lo.updateMinibatchSize(size);
+
+        FormalHolderAcl acl = _epochOne(u);
+        _epochTwoRequests(u);
+        acl.setMode(aclMode);
+        underlying.setBlacklisted(u, denylisted);
+
+        uint256 epochBefore = lo.epochCounter();
+        if (size == 1) _epochTwoVaultOperations(1);
+        else _epochTwoVaultOperations(2);
+        assert(lo.epochCounter() == epochBefore + 1);
+        assert(vault0.pendingRedeemCount() == 0 && vault1.pendingDepositCount() == 0);
+        // the redemption is paid, or escrowed when the recipient is denylisted
+        if (denylisted) assert(vault0.pendingUnderlyingClaim(u) > 0 && underlying.balanceOf(u) == 0);
+        else assert(vault0.pendingUnderlyingClaim(u) == 0 && underlying.balanceOf(u) > 0);
+        // the new depositor's shares are minted only when the ACL answers exactly `true`
+        if (aclMode == 0)
+            assert(vault1.balanceOf(address(0xBEEF)) > 0 && vault1.pendingShareClaim(address(0xBEEF)) == 0);
+        else assert(vault1.balanceOf(address(0xBEEF)) == 0 && vault1.pendingShareClaim(address(0xBEEF)) > 0);
+    }
+
+    uint256 internal constant D = 1000 * 10 ** 6;
+
+    /// @dev Epoch 1: the queued deposits of `u` (vault0, behind a holder ACL contract) and of a fixed user (vault1)
+    ///      become shares.
+    function _epochOne(address u) internal returns (FormalHolderAcl acl) {
+        acl = new FormalHolderAcl();
+        hevm.prank(OWNER);
+        (bool ok, ) = address(vault1).call(abi.encodeCall(vault1.setHolderAccessControl, (address(acl))));
+        assert(ok);
+        _queueDeposit(vault0, u, D);
+        _queueDeposit(vault1, address(0xCAFE), D);
+        _runEpochWithAssets(D);
+        assert(vault0.balanceOf(u) > 0);
+    }
+
+    function _epochTwoRequests(address u) internal {
+        uint256 shares = vault0.balanceOf(u);
+        hevm.prank(u);
+        vault0.approve(address(vault0), shares);
+        hevm.prank(u);
+        (bool ok, ) = address(vault0).call(abi.encodeCall(vault0.requestRedeem, (shares)));
+        assert(ok);
+        _queueDeposit(vault1, address(0xBEEF), D);
+        assert(vault0.pendingRedeemCount() == 1 && vault1.pendingDepositCount() == 1);
+        underlying.mint(address(lo), 10 * D);
+    }
+
+    function _epochTwoVaultOperations(uint8 size) internal {
+        _toBuyingLeg();
+        ILiquidityOrchestrator.StatesStruct memory s = _emptyStates(2);
+        s.vaults[0].processRedeem = true;
+        s.vaults[0].totalAssetsForRedeem = D;
+        s.vaults[0].finalTotalAssets = D;
+        s.vaults[1].totalAssetsForDeposit = D;
+        s.vaults[1].finalTotalAssets = 2 * D;
+        assert(_perform(s)); // BuyingLeg -> ProcessVaultOperations
+        assert(_phase() == 4);
+        // size is 1 or 2: the vault-operations window covers `size` vaults per call
+        for (uint256 i = 0; i < (2 + size - 1) / size; ++i) {
+            assert(_phase() == 4);
+            assert(_perform(s));
+        }
+        assert(_phase() == 0);
+    }
+
+    /// @dev One epoch with empty legs where both vaults report `total` as their total assets.
+    function _runEpochWithAssets(uint256 total) internal {
+        _toBuyingLeg();
+        ILiquidityOrchestrator.StatesStruct memory s = _emptyStates(2);
+        s.vaults[0].finalTotalAssets = total;
+        s.vaults[1].finalTotalAssets = total;
+        assert(_perform(s));
+        while (_phase() == 4) assert(_perform(s));
+        assert(_phase() == 0);
+    }
+
     /// @dev LO-11 + LO-19: during StateCommitment each call folds `commitmentMinibatchSize` leaves; the phase leaves
     ///      StateCommitment exactly after ceil(N / size) calls and not before, for size in 1..2.
     function check_LO_19_commitmentLiveness(uint8 size) public {
@@ -312,6 +470,7 @@ contract LoPhaseMachineHalmosTest is LoBase {
         uint16 done;
         uint256 failed;
         uint256 epoch;
+        uint256 buffer;
     }
 
     function _snap() internal view returns (Snap memory s) {
@@ -320,6 +479,7 @@ contract LoPhaseMachineHalmosTest is LoBase {
         s.done = lo.completedInCurrentMinibatch();
         s.failed = lo.getFailedEpochTokens().length;
         s.epoch = lo.epochCounter();
+        s.buffer = lo.bufferAmount();
     }
 
     /// @dev Invariants of one leg call from an in-leg state (LO-06, LO-10, LO-12, LO-14, LO-15).
@@ -408,20 +568,63 @@ contract LoPhaseMachineHalmosTest is LoBase {
         return s;
     }
 
-    /// @dev LO-16: while the hostile adapter runs it calls back into the LO with arbitrary calldata (the adapter is
-    ///      not an authorised caller, so only permissionless entrypoints are reachable). The leg-step properties
-    ///      still hold, and the phase is never written by the callback.
-    function check_LO_16_reentrantAdapter(uint8 isBuy, uint8 batch) public {
+    /// @dev Symbolic calldata for the contract selected by `target`: 0 LiquidityOrchestrator, 1 OrionConfig,
+    ///      2 OrionTransparentVault (vault0). `upgradeToAndCall` is excluded: it is owner-gated and delegatecalls.
+    ///      `vaultCaller` marks a callback made by a registered vault: the three LO entrypoints that pay out of the
+    ///      LO balance on a vault's say-so (`returnDepositFunds`, `transferVaultFees`, `transferRedemptionFunds`) are
+    ///      excluded, because a registered vault is trusted with them by design (`vault-factories-honest`).
+    function _callbackTarget(uint8 target, bool vaultCaller) internal returns (address to, bytes memory data) {
+        if (target == 0) {
+            to = address(lo);
+            data = svm.createCalldata("LiquidityOrchestrator");
+        } else if (target == 1) {
+            to = address(config);
+            data = svm.createCalldata("OrionConfig");
+        } else {
+            to = address(vault0);
+            data = svm.createCalldata("OrionTransparentVault");
+        }
+        hevm.assume(bytes4(data) != lo.upgradeToAndCall.selector);
+        if (vaultCaller && target == 0) {
+            hevm.assume(bytes4(data) != lo.returnDepositFunds.selector);
+            hevm.assume(bytes4(data) != lo.transferVaultFees.selector);
+            hevm.assume(bytes4(data) != lo.transferRedemptionFunds.selector);
+        }
+    }
+
+    /// @dev Give `who` underlying and an unlimited allowance to the LO, so a callback can reach `depositLiquidity`.
+    function _fundCaller(address who) internal {
+        underlying.mint(who, 10 * EST);
+        hevm.prank(who);
+        underlying.approve(address(lo), type(uint256).max);
+    }
+
+    /// @dev LO-16: while the hostile execution adapter runs it calls back with arbitrary calldata into the LO, the
+    ///      config or a vault. It holds funds and an allowance so that `depositLiquidity` is reachable. The leg-step
+    ///      properties still hold, the buffer is not touched by the callback, and the phase is never written by it.
+    function check_LO_16_reentrantAdapter_toLo(uint8 isBuy, uint8 batch) public {
+        _adapterReentry(isBuy, batch, 0);
+    }
+
+    function check_LO_16_reentrantAdapter_toConfig(uint8 isBuy, uint8 batch) public {
+        _adapterReentry(isBuy, batch, 1);
+    }
+
+    function check_LO_16_reentrantAdapter_toVault(uint8 isBuy, uint8 batch) public {
+        _adapterReentry(isBuy, batch, 2);
+    }
+
+    function _adapterReentry(uint8 isBuy, uint8 batch, uint8 target) internal {
         hevm.assume(isBuy < 2 && batch >= 1 && batch <= 2);
         hevm.prank(OWNER);
         lo.updateExecutionMinibatchSize(batch);
         if (isBuy == 1) _toBuyingLeg();
         else _toSellingLeg();
         hostile.configure(false, EST);
+        _fundCaller(address(hostile));
 
-        bytes memory data = svm.createCalldata("LiquidityOrchestrator");
-        hevm.assume(bytes4(data) != lo.upgradeToAndCall.selector);
-        hostile.setReentry(address(lo), data);
+        (address to, bytes memory data) = _callbackTarget(target, false);
+        hostile.setReentry(to, data);
 
         address[] memory tokens = new address[](1);
         tokens[0] = address(assetC);
@@ -429,7 +632,120 @@ contract LoPhaseMachineHalmosTest is LoBase {
 
         Snap memory b = _snap();
         if (!_perform(s)) return;
-        _assertLegStep(b, _snap(), 1, batch);
+        Snap memory a = _snap();
+        _assertLegStep(b, a, 1, batch);
+        // the buffer moves only at the BuyingLeg -> ProcessVaultOperations settlement
+        if (!(b.phase == 3 && a.phase == 4)) assert(a.buffer == b.buffer);
+        _assertRegistryIntact();
+    }
+
+    /// @dev LO-16: the price adapter is queried at epoch start and when the commitment is sealed. It is read through a
+    ///      `view` interface, so its callbacks run in a static context. With any callback the commitment phase still
+    ///      completes in the expected number of calls and nothing else changes.
+    function check_LO_16_reentrantPriceAdapter_toLo() public {
+        _priceReentry(0);
+    }
+
+    function check_LO_16_reentrantPriceAdapter_toConfig() public {
+        _priceReentry(1);
+    }
+
+    function check_LO_16_reentrantPriceAdapter_toVault() public {
+        _priceReentry(2);
+    }
+
+    function _priceReentry(uint8 target) internal {
+        (address to, bytes memory data) = _callbackTarget(target, false);
+        _fundCaller(address(hostilePrice));
+        hostilePrice.setReentry(to, data);
+
+        uint256 epochBefore = lo.epochCounter();
+        uint256 bufferBefore = lo.bufferAmount();
+        _toSellingLeg(); // asserts every call succeeds and ends in SellingLeg
+        assert(lo.epochCounter() == epochBefore);
+        assert(lo.bufferAmount() == bufferBefore);
+        assert(lo.getFailedEpochTokens().length == 0);
+        _assertRegistryIntact();
+    }
+
+    /// @dev LO-16: a registered vault that calls back into the LO, the config or another vault from every function
+    ///      the LO calls on it (views at commitment time, the mutating fulfil/accrue/update calls while the vault
+    ///      operations are processed). The vault is its own manager, so it also passes the manager check of
+    ///      `removeOrionVault`. Every call of the epoch succeeds, the phase pairs are the allowed ones, the counter
+    ///      moves only when the epoch ends, the buffer is untouched, and no vault leaves the registry or starts
+    ///      decommissioning because of a callback.
+    function check_LO_16_reentrantVault_toLo() public {
+        _vaultReentry(0);
+    }
+
+    function check_LO_16_reentrantVault_toConfig() public {
+        _vaultReentry(1);
+    }
+
+    function check_LO_16_reentrantVault_toVault() public {
+        _vaultReentry(2);
+    }
+
+    /// @dev Directed instance of the config callback: the vault, being its own manager, asks the config to start
+    ///      decommissioning it while the epoch is open. Concrete calldata, so it is cheap to mutation-check.
+    function check_LO_16_reentrantVault_removeSelf() public {
+        _vaultReentry(3);
+    }
+
+    function _vaultReentry(uint8 target) internal {
+        hevm.prank(OWNER);
+        config.setMaxOrionVaults(3);
+        FormalVault hv = new FormalVault();
+        hevm.prank(address(factory));
+        config.addOrionVault(address(hv), EventsLib.VaultType.Transparent);
+        _fundCaller(address(hv));
+
+        _toBuyingLeg();
+        if (target == 3) {
+            hv.setReentry(address(config), abi.encodeCall(config.removeOrionVault, (address(hv))));
+        } else {
+            (address to, bytes memory data) = _callbackTarget(target, true);
+            hv.setReentry(to, data);
+        }
+
+        uint256 n = config.orionVaultsLength();
+        assert(n == 3);
+        uint256 epochBefore = lo.epochCounter();
+        uint256 bufferBefore = lo.bufferAmount();
+        ILiquidityOrchestrator.StatesStruct memory s = _emptyStates(n);
+        for (uint256 i = 0; i < n; ++i) {
+            s.vaults[i].processRedeem = true;
+        }
+        assert(_perform(s)); // BuyingLeg -> ProcessVaultOperations
+        assert(_phase() == 4);
+        for (uint256 i = 0; i < n; ++i) {
+            assert(_phase() == 4);
+            assert(_perform(s));
+            assert(lo.bufferAmount() == bufferBefore);
+            assert(lo.getFailedEpochTokens().length == 0);
+            _assertApprovalsCleared();
+            _assertRegistryIntactWith(address(hv));
+            if (i + 1 < n) assert(lo.epochCounter() == epochBefore);
+        }
+        assert(_phase() == 0);
+        assert(lo.epochCounter() == epochBefore + 1);
+        assert(hv.calls() > 0);
+        assert(config.orionVaultsLength() == 3);
+    }
+
+    /// @dev No vault of the registry was decommissioned, started decommissioning, or was removed.
+    function _assertRegistryIntact() internal view {
+        _assertRegistryIntactWith(address(0));
+    }
+
+    function _assertRegistryIntactWith(address extra) internal view {
+        assert(config.isOrionVault(address(vault0)) && config.isOrionVault(address(vault1)));
+        assert(!config.isDecommissioningVault(address(vault0)) && !config.isDecommissionedVault(address(vault0)));
+        assert(!config.isDecommissioningVault(address(vault1)) && !config.isDecommissionedVault(address(vault1)));
+        if (extra != address(0)) {
+            assert(config.isOrionVault(extra));
+            assert(!config.isDecommissioningVault(extra) && !config.isDecommissionedVault(extra));
+        }
     }
 
     /// @dev LO-21 + LO-12 + LO-18 + LO-10: a whole epoch with a symbolic hostile adapter. Legs sell [C, B] and buy
@@ -568,6 +884,81 @@ contract LoPhaseMachineHalmosTest is LoBase {
         assert(!lo.checkUpkeep());
         hevm.warp(block.timestamp + 1);
         assert(lo.checkUpkeep());
+    }
+
+    /// @dev LO-18 / LO-08 with an empty registry reached through the real flow: both vaults finish decommissioning.
+    ///      The last epoch ends in Idle with the failed list cleared. The next due call finds no vault: the phase stays
+    ///      Idle, the epoch counter and every committed value stay, only the next update time moves (the snapshot of
+    ///      the previous epoch's vaults is cleared), so an epoch is never non-Idle with an empty vault list.
+    function check_LO_18_emptyRegistry(uint256 dt) public {
+        hevm.assume(dt > 0 && dt <= 30 days);
+        _decommissionThroughEpoch(address(vault0));
+        _decommissionThroughEpoch(address(vault1));
+        assert(config.orionVaultsLength() == 0);
+        assert(_phase() == 0 && lo.getFailedEpochTokens().length == 0);
+        assert(lo.currentMinibatchIndex() == 0 && lo.completedInCurrentMinibatch() == 0);
+
+        uint256 epochBefore = lo.epochCounter();
+        uint256 bufferBefore = lo.bufferAmount();
+        uint256 initialBefore = lo.initialEpochBufferAmount();
+        uint256 lastStartBefore = lo.lastEpochStartTimestamp();
+        bytes32 commitmentBefore = lo.getEpochState().epochStateCommitment;
+
+        hevm.warp(block.timestamp + lo.epochDuration() + dt);
+        assert(lo.checkUpkeep());
+        assert(_performBare());
+
+        assert(_phase() == 0);
+        assert(lo.epochCounter() == epochBefore);
+        assert(lo.bufferAmount() == bufferBefore);
+        assert(lo.initialEpochBufferAmount() == initialBefore);
+        assert(lo.lastEpochStartTimestamp() == lastStartBefore);
+        assert(lo.getEpochState().epochStateCommitment == commitmentBefore);
+        assert(lo.getEpochState().vaultsEpoch.length == 0);
+        assert(lo.getFailedEpochTokens().length == 0);
+        assert(lo.currentMinibatchIndex() == 0 && lo.completedInCurrentMinibatch() == 0);
+        // next update time is now + epochDuration
+        assert(!lo.checkUpkeep());
+        hevm.warp(block.timestamp + lo.epochDuration());
+        assert(!lo.checkUpkeep());
+        hevm.warp(block.timestamp + 1);
+        assert(lo.checkUpkeep());
+    }
+
+    /// @dev LO-14: the epoch delta of a failed entry is observable through the final buffer. With the buffer funded,
+    ///      an entry whose adapter call fails (revert, or an amount outside the slippage tolerance) leaves no trace of
+    ///      its frame: after the whole epoch the buffer is exactly the initial buffer (bufferVariation 0, no other
+    ///      leg entry), the token is in the failed list exactly once while the epoch runs, and the cursor and phase
+    ///      did not move at the failure.
+    function check_LO_14_epochDeltaIsolated(uint8 isBuy, uint256 tol) public {
+        hevm.assume(isBuy < 2 && tol <= 10_000);
+        _fundBuffer(10 * EST);
+        hevm.prank(OWNER);
+        lo.setSlippageTolerance(tol);
+        if (isBuy == 1) _toBuyingLeg();
+        else _toSellingLeg();
+        uint256 initialBuffer = lo.bufferAmount();
+        uint8 phase = _phase();
+
+        _symbolicAdapter("e");
+        address[] memory tokens = new address[](1);
+        tokens[0] = address(assetC);
+        Snap memory b = _snap();
+        ILiquidityOrchestrator.StatesStruct memory s = isBuy == 1 ? _buyStates(tokens) : _sellStates(tokens);
+        if (!_perform(s)) return;
+        Snap memory a = _snap();
+        if (a.failed == b.failed) return; // the entry succeeded: not the failure case
+
+        assert(a.failed == 1 && lo.getFailedEpochTokens()[0] == address(assetC));
+        assert(a.phase == phase && a.idx == b.idx && a.done == b.done);
+        assert(a.buffer == initialBuffer);
+
+        // finish the epoch without the failed entry and without any other leg entry
+        address[] memory none = new address[](0);
+        while (_phase() == 2) assert(_perform(_sellStates(none)));
+        while (_phase() == 3) assert(_perform(_buyStates(none)));
+        _finishVaultOperations();
+        assert(lo.bufferAmount() == initialBuffer);
     }
 
     /// @dev LO-06: along a whole epoch driven by real calls (commitment size 1..2, vault-operations size 1..2) every
@@ -726,5 +1117,127 @@ contract LoPhaseMachineHalmosTest is LoBase {
         assert(underlying.balanceOf(address(lo)) == balance + amount);
         assert(lo.getEpochState().epochStateCommitment == commitment);
         assert(_phase() == phase);
+    }
+
+    /* ------------------------------------------------------------------------ */
+    /*                       LO-17: buffer and fee accounting                    */
+    /* ------------------------------------------------------------------------ */
+
+    /// @dev LO-17 (a): depositLiquidity, in every phase, adds exactly the deposited amount to the buffer and leaves the
+    ///      pending protocol fees alone.
+    function check_LO_17_depositMovesOnlyBuffer(uint8 phase, uint256 amount) public {
+        hevm.assume(phase < 5 && amount > 0 && amount <= 1e30);
+        _driveTo(phase);
+        uint256 buffer = lo.bufferAmount();
+        uint256 fees = lo.pendingProtocolFees();
+        _fundBuffer(amount);
+        assert(lo.bufferAmount() == buffer + amount);
+        assert(lo.pendingProtocolFees() == fees);
+    }
+
+    /// @dev LO-17 ("only through"): any call to the LO other than performUpkeep (symbolic calldata, any caller, every
+    ///      phase) leaves the buffer and the pending fees unchanged unless it is depositLiquidity, withdrawLiquidity or
+    ///      claimProtocolFees. performUpkeep is covered by `check_LO_17_epochSettlement`; `upgradeToAndCall` is
+    ///      excluded (UPG-02).
+    function check_LO_17_changedOnlyThroughEntrypoints(uint8 phase, address caller) public {
+        hevm.assume(phase < 5);
+        _driveTo(phase);
+
+        bytes memory data = svm.createCalldata("LiquidityOrchestrator");
+        bytes4 sel = bytes4(data);
+        hevm.assume(sel != lo.performUpkeep.selector && sel != lo.upgradeToAndCall.selector);
+        hevm.assume(
+            sel != lo.depositLiquidity.selector &&
+                sel != lo.withdrawLiquidity.selector &&
+                sel != lo.claimProtocolFees.selector
+        );
+
+        uint256 buffer = lo.bufferAmount();
+        uint256 fees = lo.pendingProtocolFees();
+        hevm.prank(caller);
+        (bool ok, ) = address(lo).call(data);
+        ok;
+        assert(lo.bufferAmount() == buffer);
+        assert(lo.pendingProtocolFees() == fees);
+    }
+
+    /// @dev LO-17 (b) and (c): after an epoch that accrued `f` protocol fees and with a funded buffer, the owner's
+    ///      withdrawLiquidity succeeds exactly in Idle for 0 < w <= buffer and lowers the buffer by w; claimProtocolFees
+    ///      succeeds exactly for 0 < c <= pending fees (any phase) and lowers the fees by c. Each leaves the other
+    ///      quantity unchanged.
+    function check_LO_17_ownerWithdrawals(uint8 phase, uint256 w, uint256 c) public {
+        hevm.assume(phase < 5 && w <= 10 * EST + 1 && c <= EST + 1);
+        _fundBuffer(10 * EST);
+        _runEpochWithSettlement(0, EST, 0);
+        underlying.mint(address(lo), EST); // backs the accrued fees
+        _driveTo(phase);
+
+        uint256 buffer = lo.bufferAmount();
+        uint256 fees = lo.pendingProtocolFees();
+        assert(fees == EST);
+
+        hevm.prank(OWNER);
+        (bool ok, ) = address(lo).call(abi.encodeCall(lo.withdrawLiquidity, (w)));
+        assert(ok == (phase == 0 && w > 0 && w <= buffer));
+        assert(lo.bufferAmount() == (ok ? buffer - w : buffer));
+        assert(lo.pendingProtocolFees() == fees);
+
+        buffer = lo.bufferAmount();
+        hevm.prank(OWNER);
+        (ok, ) = address(lo).call(abi.encodeCall(lo.claimProtocolFees, (c)));
+        assert(ok == (c > 0 && c <= fees));
+        assert(lo.pendingProtocolFees() == (ok ? fees - c : fees));
+        assert(lo.bufferAmount() == buffer);
+    }
+
+    /// @dev LO-17 (d): over a whole epoch the buffer and the pending fees change only in the BuyingLeg ->
+    ///      ProcessVaultOperations call, where the buffer moves by bufferVariation plus the epoch delta of the executed
+    ///      sell and the fees grow by epochProtocolFees, once.
+    function check_LO_17_epochSettlement(int256 bv, uint256 f, uint256 ret) public {
+        hevm.assume(bv >= -int256(EST) && bv <= int256(EST) && f <= 1e12 && ret <= 2 * EST);
+        _fundBuffer(10 * EST);
+        hevm.prank(OWNER);
+        lo.setSlippageTolerance(10_000);
+        hostile.configure(false, ret);
+        int256 delta = int256(ret) - int256(EST); // sell: executed - estimated
+        uint256 buffer0 = lo.bufferAmount();
+        uint256 fees0 = lo.pendingProtocolFees();
+
+        _runEpochWithSettlement(bv, f, ret);
+
+        assert(int256(lo.bufferAmount()) == int256(buffer0) + bv + delta);
+        assert(lo.pendingProtocolFees() == fees0 + f);
+    }
+
+    /// @dev Epoch with one sell of C (the hostile adapter reports `ret`), no buy, settlement (bv, f). Buffer and fees are
+    ///      unchanged by every call except the BuyingLeg -> ProcessVaultOperations one.
+    function _runEpochWithSettlement(int256 bv, uint256 f, uint256 ret) internal {
+        uint256 buffer0 = lo.bufferAmount();
+        uint256 fees0 = lo.pendingProtocolFees();
+        hostile.configure(false, ret);
+        hevm.prank(OWNER);
+        lo.setSlippageTolerance(10_000);
+        _toSellingLeg();
+        assert(lo.bufferAmount() == buffer0 && lo.pendingProtocolFees() == fees0);
+
+        address[] memory tokens = new address[](1);
+        tokens[0] = address(assetC);
+        assert(_perform(_sellStates(tokens))); // SellingLeg -> BuyingLeg
+        assert(_phase() == 3);
+        assert(lo.bufferAmount() == buffer0 && lo.pendingProtocolFees() == fees0);
+
+        ILiquidityOrchestrator.StatesStruct memory s = _emptyStates(config.orionVaultsLength());
+        s.bufferVariation = bv;
+        s.epochProtocolFees = f;
+        assert(_perform(s)); // settlement
+        assert(_phase() == 4);
+        uint256 buffer1 = lo.bufferAmount();
+        assert(lo.pendingProtocolFees() == fees0 + f);
+
+        while (_phase() == 4) {
+            assert(_perform(_emptyStates(_epochVaultCount())));
+            assert(lo.bufferAmount() == buffer1 && lo.pendingProtocolFees() == fees0 + f);
+        }
+        assert(_phase() == 0);
     }
 }

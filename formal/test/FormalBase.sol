@@ -12,6 +12,7 @@ import { TransparentVaultFactory } from "../../contracts/factories/TransparentVa
 import { OrionTransparentVault } from "../../contracts/vaults/OrionTransparentVault.sol";
 
 import { MockUnderlyingAsset } from "../../contracts/test/MockUnderlyingAsset.sol";
+import { MockBlacklistUnderlying } from "../../contracts/test/MockBlacklistUnderlying.sol";
 import { MockPriceAdapter } from "../../contracts/test/MockPriceAdapter.sol";
 import { MockExecutionAdapter } from "../../contracts/test/MockExecutionAdapter.sol";
 
@@ -31,6 +32,7 @@ interface HEVM {
     function stopPrank() external;
     function assume(bool condition) external;
     function warp(uint256 newTimestamp) external;
+    function load(address target, bytes32 slot) external view returns (bytes32);
 }
 
 /// @notice Deploys the full upgradeable protocol exactly as `test/helpers/deployUpgradeable.ts`:
@@ -46,7 +48,7 @@ abstract contract FormalBase {
     address internal constant STRATEGIST = address(0x57A7);
     bytes32 internal constant VKEY = bytes32(uint256(1));
 
-    MockUnderlyingAsset internal underlying; // asset #1 (6 decimals)
+    MockBlacklistUnderlying internal underlying; // asset #1 (6 decimals); behaves as a plain ERC-20 until denylisted
     MockUnderlyingAsset internal assetB; // asset #2 (18 decimals)
     OrionConfig internal config;
     PriceAdapterRegistry internal registry;
@@ -56,8 +58,13 @@ abstract contract FormalBase {
     OrionTransparentVault internal vault0;
     OrionTransparentVault internal vault1;
 
+    /// @dev Number of vaults created by `_deployProtocol` (0..2); a harness overrides it to start from an empty registry.
+    function _vaultCount() internal pure virtual returns (uint256) {
+        return 2;
+    }
+
     function _deployProtocol() internal {
-        underlying = new MockUnderlyingAsset(6);
+        underlying = new MockBlacklistUnderlying(6);
         assetB = new MockUnderlyingAsset(18);
 
         // OrionConfig (UUPS proxy). The implementation constructor calls _disableInitializers(),
@@ -115,14 +122,18 @@ abstract contract FormalBase {
         hevm.prank(OWNER);
         config.addWhitelistedAsset(address(assetB), address(pa), address(ea));
 
-        // Two vaults, created by the (whitelisted) owner-as-manager through the factory -> BeaconProxy.
-        hevm.prank(OWNER);
-        vault0 = OrionTransparentVault(
-            factory.createVault(STRATEGIST, "Vault0", "V0", 0, 0, 0, address(0), address(0), address(0))
-        );
-        hevm.prank(OWNER);
-        vault1 = OrionTransparentVault(
-            factory.createVault(STRATEGIST, "Vault1", "V1", 0, 0, 0, address(0), address(0), address(0))
-        );
+        // Vaults, created by the (whitelisted) owner-as-manager through the factory -> BeaconProxy.
+        if (_vaultCount() > 0) {
+            hevm.prank(OWNER);
+            vault0 = OrionTransparentVault(
+                factory.createVault(STRATEGIST, "Vault0", "V0", 0, 0, 0, address(0), address(0), address(0))
+            );
+        }
+        if (_vaultCount() > 1) {
+            hevm.prank(OWNER);
+            vault1 = OrionTransparentVault(
+                factory.createVault(STRATEGIST, "Vault1", "V1", 0, 0, 0, address(0), address(0), address(0))
+            );
+        }
     }
 }
