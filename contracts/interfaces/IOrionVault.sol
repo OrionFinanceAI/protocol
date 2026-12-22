@@ -197,7 +197,6 @@ interface IOrionVault is IERC4626 {
     /// @param mode The calculation mode for fees
     /// @param performanceFee The performance fee
     /// @param managementFee The management fee
-    /// @dev The contract enforces no maximum on the rates; the fee-change cooldown is the depositor safeguard.
     function updateFeeModel(uint8 mode, uint16 performanceFee, uint16 managementFee) external;
 
     /// @notice Claim accrued vault fees

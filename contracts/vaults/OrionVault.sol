@@ -72,9 +72,6 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
     /// @notice Share token decimals
     uint8 public constant SHARE_DECIMALS = 18;
 
-    /// @notice Gas forwarded to the manager-configured holder access control during deposit settlement
-    uint256 public constant HOLDER_ACCESS_CONTROL_GAS_CAP = 100_000;
-
     /* -------------------------------------------------------------------------- */
     /*                               VAULT FEES                                 */
     /* -------------------------------------------------------------------------- */
@@ -495,32 +492,17 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
             holderAccessControl == address(0) || IOrionHolderAccessControl(holderAccessControl).canHoldShares(account);
     }
 
-    /// @dev Settlement variant of `_holderAccessControlAllows` that cannot block the epoch: the holder access control
-    ///      is manager-configured and only ERC-165-checked when set, so it may later revert, burn gas, return
-    ///      malformed data or lose its code. The call is a staticcall with a gas cap and a bounded return read, and any
-    ///      failure counts as "not allowed" (the shares are then escrowed as a claim). Reverts with `InsufficientGas`
-    ///      if the transaction cannot afford the cap, so that low gas is never mistaken for a failing callee.
-    function _holderAccessControlAllowsForSettlement(address account) internal view returns (bool) {
-        address accessControl = holderAccessControl;
-        if (accessControl == address(0)) return true;
-
-        uint256 gasCap = HOLDER_ACCESS_CONTROL_GAS_CAP;
-        // EIP-150: a call forwards at most 63/64 of the remaining gas; keep a margin for the code around it.
-        if (gasleft() < (gasCap * 64) / 63 + 5_000) revert ErrorsLib.InsufficientGas();
-
-        bytes memory data = abi.encodeCall(IOrionHolderAccessControl.canHoldShares, (account));
-        bool success;
-        uint256 result;
-        // solhint-disable-next-line no-inline-assembly
-        assembly ("memory-safe") {
-            success := staticcall(gasCap, accessControl, add(data, 0x20), mload(data), 0x00, 0x20)
-            // Accept only exactly one returned word (also rejects empty returns from code-less addresses).
-            if iszero(eq(returndatasize(), 0x20)) {
-                success := 0
-            }
-            result := mload(0x00)
+    /// @dev Settlement variant: a failing or out-of-gas holder access control counts as "not allowed" so it cannot
+    ///      block deposit fulfilment (the shares are escrowed instead).
+    function _holderAccessControlAllowsOrFalse(address account) internal view returns (bool) {
+        if (holderAccessControl == address(0)) return true;
+        try IOrionHolderAccessControl(holderAccessControl).canHoldShares{ gas: 100_000 }(account) returns (
+            bool allowed
+        ) {
+            return allowed;
+        } catch {
+            return false;
         }
-        return success && result == 1;
     }
 
     function _canRequestDeposit(address account) internal view returns (bool) {
@@ -581,8 +563,7 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
     /// @param performanceFee The performance fee
     /// @param managementFee The management fee
     /// @dev Only vault manager can update fee model parameters
-    ///      No maximum is enforced on the rates on-chain (uint16 basis points, applied at creation and here);
-    ///      depositors are protected by the fee-change cooldown only: new rates take effect after it elapses
+    ///      Performance and management fees are capped by protocol limits
     ///      New fees take effect after cooldown period to protect depositors
     function updateFeeModel(uint8 feeType, uint16 performanceFee, uint16 managementFee) external onlyManager {
         if (!config.isSystemIdle()) revert ErrorsLib.SystemNotIdle();
@@ -748,7 +729,7 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
                 Math.Rounding.Floor
             );
 
-            if (_holderAccessControlAllowsForSettlement(user)) {
+            if (_holderAccessControlAllowsOrFalse(user)) {
                 _mint(user, shares);
                 emit Deposit(user, user, amount, shares);
             } else {

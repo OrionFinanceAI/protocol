@@ -108,10 +108,6 @@ library ErrorsLib {
     /// @param onchainCommitment The commitment from the onchain.
     error CommitmentMismatch(bytes32 proofCommitment, bytes32 onchainCommitment);
 
-    /// @notice Thrown when too little gas remains to make a gas-capped external call, so that a low-gas
-    ///         transaction cannot be mistaken for a failing callee.
-    error InsufficientGas();
-
     /// @notice Strategist is already linked to a vault and cannot be re-linked.
     error StrategistVaultAlreadyLinked();
 

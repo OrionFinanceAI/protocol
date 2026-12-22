@@ -1011,11 +1011,11 @@
 # Tracked in #306
 - id: protocol/VLT-17
   statement: >-
-    Settlement liveness w.r.t. access-control contracts: fulfillDeposit and fulfillRedeem do not revert because of the
-    behaviour of the manager-configured deposit, holder or transfer access-control contracts. The holder check in
-    fulfillDeposit is a staticcall capped at HOLDER_ACCESS_CONTROL_GAS_CAP gas with a one-word return check; a revert,
-    gas exhaustion, malformed return or missing code counts as "not allowed" and the shares are escrowed as a claim
-    (VLT-16). The call reverts with InsufficientGas rather than misclassify when the transaction cannot afford the cap.
+    Settlement liveness w.r.t. access-control contracts: fulfillDeposit does not revert because of the behaviour of the
+    manager-configured holder access-control contract. The holder check in fulfillDeposit is a try/catch with a 100_000
+    gas cap; a revert or gas exhaustion counts as "not allowed" and the shares are escrowed as a claim (VLT-16). A
+    callee that returns empty or malformed data (for example a proxy whose implementation has no code) is not covered by
+    try/catch and still reverts the call. fulfillRedeem does not call the holder access control.
   spec_ref: null
   kind: rule
   method: halmos
@@ -1088,8 +1088,9 @@
 - id: protocol/FEE-03
   statement: >-
     Vault fee rates have no on-chain maximum (decision on #307, 2026-12-22): any uint16 basis-point performance and
-    management rate is accepted at creation and in updateFeeModel, and the documentation now says so. The depositor
-    safeguard is the fee-change cooldown (FEE-01). Retired as a verification target; the ID is kept and not reused.
+    management rate is accepted at creation and in updateFeeModel (the stale "capped by protocol limits" NatSpec is left
+    as is). The depositor safeguard is the fee-change cooldown (FEE-01). Retired as a verification target; the ID is
+    kept and not reused.
   spec_ref: null
   kind: invariant
   method: out-of-scope

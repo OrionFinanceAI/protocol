@@ -165,10 +165,7 @@ interface ILiquidityOrchestrator {
     function setTargetBufferRatio(uint256 _targetBufferRatio) external;
 
     /// @notice Sets the slippage tolerance
-    /// @param _slippageTolerance The new slippage tolerance in basis points (at most 10_000)
-    /// @dev Owner only. Deliberately not Idle-gated and not part of the epoch state commitment: the tolerance is read
-    ///      live when each sell or buy is executed, so a change takes effect for the entries of the current epoch that
-    ///      have not been executed yet. Entries that already executed or already failed are unaffected.
+    /// @param _slippageTolerance The new slippage tolerance
     function setSlippageTolerance(uint256 _slippageTolerance) external;
 
     /// @notice Claim protocol fees with specified amount
