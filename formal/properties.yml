@@ -566,8 +566,7 @@
 
 - id: protocol/LO-17
   statement: >-
-    bufferAmount and pendingProtocolFees change only through (a) depositLiquidity (+amount, Idle, SellingLeg or
-    BuyingLeg), (b) withdrawLiquidity (-amount <= bufferAmount, owner, Idle), (c) claimProtocolFees (-amount <=
+    bufferAmount and pendingProtocolFees change only through (a) depositLiquidity (+amount, any phase, #311), (b) withdrawLiquidity (-amount <= bufferAmount, owner, Idle), (c) claimProtocolFees (-amount <=
     pendingProtocolFees, owner), and (d) the single BuyingLeg->ProcessVaultOperations settlement, applied exactly once
     per epoch.
   spec_ref: null
