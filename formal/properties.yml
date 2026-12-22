@@ -480,7 +480,9 @@
   statement: >-
     Leg cursor: in SellingLeg/BuyingLeg, (currentMinibatchIndex, completedInCurrentMinibatch) never points past the end
     of the leg arrays and advances monotonically (lexicographically) until the leg finishes, when both reset to 0; a
-    token with amount 0 or equal to the underlying is skipped without an adapter call.
+    token with amount 0 or equal to the underlying is skipped without an adapter call. The resume cursor skips the
+    already-executed prefix without re-checking it; the contract does not verify that the re-proved arrays keep that
+    prefix (decision on #308: document, no on-chain check), which is exactly what the assumption provides.
   spec_ref: null
   kind: rule
   method: halmos
@@ -489,7 +491,12 @@
   guarantees: true
   status: specified
   test: null
-  existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts", "test/orchestrator/Orchestrators.test.ts"]
+  existing_tests:
+    [
+      "test/LegResumeCursor.test.ts",
+      "test/LiquidityOrchestratorSlippage.test.ts",
+      "test/orchestrator/Orchestrators.test.ts",
+    ]
 
 - id: protocol/LO-13
   statement: >-
@@ -615,7 +622,7 @@
   statement: >-
     Liveness (legs): a failed leg entry cannot block the epoch indefinitely: each performUpkeep in a leg either advances
     the cursor or appends one distinct token to the failed list, so a leg of length L finishes within L + |failed|
-    calls.
+    calls. Depends on the same unchecked-prefix assumption as LO-12 (#308).
   spec_ref: null
   kind: rule
   method: halmos
@@ -624,7 +631,7 @@
   guarantees: true
   status: todo
   test: null
-  existing_tests: []
+  existing_tests: ["test/LegResumeCursor.test.ts"]
 
 # Tracked in #309
 - id: protocol/LO-22

@@ -775,6 +775,11 @@ contract LiquidityOrchestrator is
     /// @param amounts Leg share amounts
     /// @param estimatedUnderlyingAmounts Leg underlying estimates
     /// @param isSell True for sell leg, false for buy leg
+    /// @dev Resume cursor: after a failed entry the next call skips the first `completedInCurrentMinibatch` entries of
+    ///      the current window without re-checking them. This is only correct if the leg arrays supplied by the next
+    ///      proof keep the already-executed prefix (same tokens, amounts and order) and drop the failed token. The
+    ///      contract does not verify this on-chain; it is the assumption `sp1-guest-leg-order-stable` on the proven
+    ///      program (see formal/properties.yml, LO-12).
     // slither-disable-next-line reentrancy-no-eth
     function _processMinibatchLeg(
         address[] memory tokens,
