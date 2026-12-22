@@ -487,9 +487,6 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
             IOrionDepositAccessControl(depositAccessControl).canRequestDeposit(account, msg.data);
     }
 
-    /// @dev Anything other than a clean `true` (revert, out of gas, empty or malformed return, no code) counts as
-    ///      "not allowed", so a faulty holder access control cannot block deposit fulfilment or other callers.
-    ///      Low-level call instead of try/catch: try/catch does not catch a failure to decode the return data.
     function _holderAccessControlAllows(address account) internal view returns (bool) {
         if (holderAccessControl == address(0)) return true;
         (bool success, bytes memory ret) = holderAccessControl.staticcall{ gas: 100_000 }(
