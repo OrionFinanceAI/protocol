@@ -701,11 +701,15 @@
   spec_ref: null
   kind: arithmetic
   method: fuzz
-  bounds: { tolerance_bps: "0..10000" }
+  bounds: { tolerance_bps: "0..10000", estimate: "< 1e30", executed: "< 2e30", fuzz_runs: 10000 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoSlippage.fuzz.t.sol::testFuzz_LO_22_sellEnvelope"
+    - "formal/test/LoSlippage.fuzz.t.sol::testFuzz_LO_22_buyApprovalCap"
+    - "formal/test/LoSlippage.fuzz.t.sol::testFuzz_LO_22_toleranceBound"
+    - "formal/test/LoSlippage.fuzz.t.sol::testFuzz_LO_22_liveTolerance"
   existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/LiquidityOrchestratorSlippage.test.ts"]
 
 # Tracked in #311

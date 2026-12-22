@@ -174,7 +174,7 @@ How the proofs are built:
 | LO-19 | `check_LO_19_commitmentLiveness` | proven (empty queues; queues in LO-11) |
 | LO-20 | `check_LO_20_vaultOperationsLiveness` (redeem and deposit queues, a symbolic denylisted recipient, six holder-ACL behaviours) | proven, assuming the LO holds the redemption funds (`sp1-guest-buffer-accounting`) |
 | LO-21 | `check_LO_21_epochCompletesDespiteFailures` | proven, assuming LO-23 |
-| LO-22 | not attempted in this commit | specified |
+| LO-22 | `LoSlippage.fuzz.t.sol::testFuzz_LO_22_*` (Foundry fuzz, 10000 runs each) | covered as its method states (randomised testing, not a proof) |
 | LO-23 | `check_LO_23_depositUnblocksSettlement`, `check_LO_23_depositAnyPhase` | proven (fixed in #311, see below) |
 
 Scope of LO-16. The adapter, price-adapter and vault each call back into the LO, the config or a vault with arbitrary calldata
