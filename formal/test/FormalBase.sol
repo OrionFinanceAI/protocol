@@ -20,10 +20,15 @@ import { MockExecutionAdapter } from "../../contracts/test/MockExecutionAdapter.
 interface SVM {
     function createAddress(string calldata name) external returns (address);
     function createUint256(string calldata name) external returns (uint256);
+    function createBool(string calldata name) external returns (bool);
+    function createBytes(uint256 length, string calldata name) external returns (bytes memory);
+    function createCalldata(string calldata contractName) external returns (bytes memory);
 }
 
 interface HEVM {
     function prank(address caller) external;
+    function startPrank(address caller) external;
+    function stopPrank() external;
     function assume(bool condition) external;
     function warp(uint256 newTimestamp) external;
 }

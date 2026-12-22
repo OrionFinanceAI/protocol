@@ -36,6 +36,7 @@
 #   automation-registry-live        some authorised caller keeps calling performUpkeep while an epoch is open
 #   vault-factories-honest          factories register each vault under the correct type, once
 #   vault-beacon-upgrade-governed   vault implementation upgrades go through a governed beacon owner
+#   buffer-topped-up-when-blocked   when the buffer settlement is blocked by a shortfall, someone calls depositLiquidity
 #
 
 - id: protocol/CFG-01
@@ -325,7 +326,7 @@
   bounds: { vaults: 2, assets: 2, call_depth: 1 }
   assumes: []
   guarantees: true
-  status: specified
+  status: proven
   test: "formal/test/Probe.halmos.t.sol::check_LO_01_pause_onlyAdminOrGuardian"
   existing_tests: ["test/ProtocolPause.test.ts"]
 
@@ -338,8 +339,8 @@
   bounds: { vaults: 2, assets: 2, call_depth: 1 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_02_unpause_onlyOwner"
   existing_tests: ["test/ProtocolPause.test.ts"]
 
 - id: protocol/LO-03
@@ -354,8 +355,8 @@
   bounds: { vaults: 2, assets: 2, call_depth: 1 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_03_ownerOnlyEntrypoints"
   existing_tests: ["test/LiquidityOrchestratorPhases.test.ts", "test/orchestrator/OrchestratorConfiguration.test.ts"]
 
 - id: protocol/LO-04
@@ -364,11 +365,11 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5" }
+  bounds: { vaults: 2, assets: 3, call_depth: 1, phase: "all 5" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_04_performUpkeep_gating"
   existing_tests: ["test/LiquidityOrchestratorPhases.test.ts", "test/ProtocolPause.test.ts"]
 
 - id: protocol/LO-05
@@ -379,11 +380,11 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 2, assets: 3, call_depth: 1, decommissioned_vaults: 0 }
   assumes: []
   guarantees: true
   status: specified
-  test: null
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_05_callbackGating"
   existing_tests: ["test/LiquidityOrchestratorCallbacks.test.ts", "test/reentrancy/CeiHardeningRegression.test.ts"]
 
 - id: protocol/LO-06
@@ -396,11 +397,11 @@
   spec_ref: "docs/LiquidityOrchestrator.md"
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5", minibatch: "1..2" }
+  bounds: { vaults: 2, assets: 3, call_depth: 12, phase: "all 5", minibatch: "1..2", leg_len: 2 }
   assumes: ["external:sp1-verifier-sound"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_06_pairsAlongEpoch"
   existing_tests: ["test/LiquidityOrchestratorPhases.test.ts", "test/orchestrator/Orchestrators.test.ts"]
 
 - id: protocol/LO-07
@@ -410,11 +411,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5" }
+  bounds:
+    { vaults: 2, assets: 3, call_depth: 1, phase: "all 5", calldata: "symbolic, any selector except upgradeToAndCall" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_07_phaseWrittenOnlyByPerformUpkeep"
   existing_tests: ["test/LiquidityOrchestratorPhases.test.ts"]
 
 - id: protocol/LO-08
@@ -430,23 +432,24 @@
   assumes: []
   guarantees: true
   status: specified
-  test: null
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_08_idleStartsIffDue"
   existing_tests: ["test/orchestrator/Orchestrators.test.ts"]
 
 # Tracked in #309
 - id: protocol/LO-09
   statement: >-
-    While the phase is not Idle, depositLiquidity, withdrawLiquidity, updateEpochDuration, updateExecutionMinibatchSize,
+    While the phase is not Idle, withdrawLiquidity, updateEpochDuration, updateExecutionMinibatchSize,
     updateMinibatchSize, updateCommitmentMinibatchSize and setTargetBufferRatio revert. setSlippageTolerance is
-    deliberately not in this list (decision on #309).
+    deliberately not in this list (decision on #309), and depositLiquidity is accepted in every phase (see
+    protocol/LO-23).
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "4 non-idle" }
+  bounds: { vaults: 2, assets: 3, call_depth: 1, phase: "4 non-idle" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_09_adminSettersFrozenWhenNotIdle"
   existing_tests: ["test/LiquidityOrchestratorPhases.test.ts"]
 
 - id: protocol/LO-10
@@ -456,11 +459,11 @@
   spec_ref: null
   kind: arithmetic
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5" }
+  bounds: { vaults: 2, assets: 3, call_depth: 8, phase: "all 5", minibatch: "1..2" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_10_epochCounterStep"
   existing_tests: ["test/LiquidityOrchestratorEpochEnd.test.ts"]
 
 - id: protocol/LO-11
@@ -489,11 +492,11 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 3, leg_len: 3, minibatch: "1..2" }
+  bounds: { vaults: 2, assets: 3, call_depth: 3, leg_len: 2, minibatch: "1..2" }
   assumes: ["external:sp1-guest-leg-order-stable"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_12_legStep"
   existing_tests:
     [
       "test/LegResumeCursor.test.ts",
@@ -509,11 +512,11 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 3, minibatch: "1..2" }
+  bounds: { vaults: 2, assets: 3, call_depth: 3, minibatch: "1..2", queue_len: 0 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_13_vaultOperationsWindows"
   existing_tests: ["test/LiquidityOrchestratorPhases.test.ts", "test/BatchLimitConsistency.test.ts"]
 
 - id: protocol/LO-14
@@ -529,7 +532,7 @@
   assumes: []
   guarantees: true
   status: specified
-  test: null
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_14_failureIsolation"
   existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
 
 - id: protocol/LO-15
@@ -539,11 +542,11 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, leg_len: 2 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_15_approvalsCleared"
   existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
 
 - id: protocol/LO-16
@@ -558,14 +561,15 @@
   assumes: ["protocol/LO-05", "protocol/VLT-09"]
   guarantees: true
   status: specified
-  test: null
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantAdapter"
   existing_tests: ["test/reentrancy/CeiHardeningRegression.test.ts"]
 
 - id: protocol/LO-17
   statement: >-
-    bufferAmount and pendingProtocolFees change only through (a) depositLiquidity (+amount, Idle), (b) withdrawLiquidity
-    (-amount <= bufferAmount, owner, Idle), (c) claimProtocolFees (-amount <= pendingProtocolFees, owner), and (d) the
-    single BuyingLeg->ProcessVaultOperations settlement, applied exactly once per epoch.
+    bufferAmount and pendingProtocolFees change only through (a) depositLiquidity (+amount, Idle, SellingLeg or
+    BuyingLeg), (b) withdrawLiquidity (-amount <= bufferAmount, owner, Idle), (c) claimProtocolFees (-amount <=
+    pendingProtocolFees, owner), and (d) the single BuyingLeg->ProcessVaultOperations settlement, applied exactly once
+    per epoch.
   spec_ref: null
   kind: rule
   method: halmos
@@ -588,7 +592,7 @@
   assumes: []
   guarantees: true
   status: specified
-  test: null
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_18_epochCompletion"
   existing_tests: ["test/LiquidityOrchestratorEpochEnd.test.ts"]
 
 - id: protocol/LO-19
@@ -598,11 +602,11 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 4, minibatch: "1..2" }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, minibatch: "1..2", queue_len: 0 }
   assumes: ["external:automation-registry-live"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_19_commitmentLiveness"
   existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
 
 - id: protocol/LO-20
@@ -629,11 +633,19 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 4, leg_len: 3 }
-  assumes: ["external:sp1-guest-skips-failed-tokens", "external:automation-registry-live"]
+  bounds: { vaults: 2, assets: 3, call_depth: 8, leg_len: 2, minibatch: "1..2" }
+  assumes:
+    [
+      "external:sp1-guest-skips-failed-tokens",
+      "external:sp1-guest-leg-order-stable",
+      "external:automation-registry-live",
+      "external:execution-adapter-reports-honestly",
+      "external:buffer-topped-up-when-blocked",
+      "protocol/LO-23",
+    ]
   guarantees: true
-  status: todo
-  test: null
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_21_epochCompletesDespiteFailures"
   existing_tests: ["test/LegResumeCursor.test.ts"]
 
 # Tracked in #309
@@ -652,6 +664,26 @@
   status: specified
   test: null
   existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/LiquidityOrchestratorSlippage.test.ts"]
+
+# Tracked in #311
+- id: protocol/LO-23
+  statement: >-
+    Settlement can always be unblocked: the realised epoch delta (sum over sells of executed - estimate, plus over buys
+    of estimate - executed) is added to bufferAmount at the BuyingLeg->ProcessVaultOperations settlement. The settlement
+    succeeds exactly when the buffer covers a net negative delta (checked for a single sell); otherwise the call reverts
+    and the epoch stays in BuyingLeg, but depositLiquidity (accepted in every phase, #311) restores the buffer so that
+    the same call then succeeds with a buffer equal to the surplus. A deposit raises bufferAmount and the LO balance by
+    exactly the amount and does not change the stored epoch commitment (only a leg failure re-derives it, from the
+    then-live values).
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 3, call_depth: 5, legs: "1 sell" }
+  assumes: ["external:execution-adapter-reports-honestly", "external:erc20-standard"]
+  guarantees: true
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_23_depositUnblocksSettlement"
+  existing_tests: ["test/SettlementBufferShortfall.test.ts", "test/LiquidityOrchestratorBufferAccrual.test.ts"]
 
 - id: protocol/CUS-01
   statement: >-

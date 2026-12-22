@@ -774,7 +774,7 @@ describe("Orchestrators", function () {
       expect(await liquidityOrchestrator.targetBufferRatio()).to.equal(100);
     });
 
-    it("should revert depositLiquidity when system is not idle", async function () {
+    it("should accept depositLiquidity while an epoch is running", async function () {
       const epochDuration = await liquidityOrchestrator.epochDuration();
       const currentPhase = await liquidityOrchestrator.currentPhase();
       void expect(currentPhase).to.equal(0);
@@ -786,10 +786,9 @@ describe("Orchestrators", function () {
       const depositAmount = ethers.parseUnits("1000", underlyingDecimals);
       await underlyingAsset.mint(owner.address, depositAmount);
       await underlyingAsset.connect(owner).approve(await liquidityOrchestrator.getAddress(), depositAmount);
-      await expect(liquidityOrchestrator.connect(owner).depositLiquidity(depositAmount)).to.be.revertedWithCustomError(
-        liquidityOrchestrator,
-        "SystemNotIdle",
-      );
+      const bufferBefore = await liquidityOrchestrator.bufferAmount();
+      await liquidityOrchestrator.connect(owner).depositLiquidity(depositAmount);
+      expect(await liquidityOrchestrator.bufferAmount()).to.equal(bufferBefore + depositAmount);
     });
 
     it("should revert withdrawLiquidity when system is not idle", async function () {
