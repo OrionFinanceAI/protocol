@@ -4,8 +4,8 @@ Bounded symbolic execution of the core contracts with [Halmos](https://github.co
 primary toolchain; this directory adds a Foundry-compatible build next to it. Tracking issue: #295 (spike: #297).
 
 > Status: the property catalogue (#296) is in place and the LiquidityOrchestrator phase machine is proven within
-> bounds (#297, see [Proofs](#proofs-liquidityorchestrator-phase-machine)). One property is recorded as **violated**
-> (protocol/LO-23, a liveness gap, with a pinned counterexample). Everything else in the catalogue is still `specified`.
+> bounds (#297, see [Proofs](#proofs-liquidityorchestrator-phase-machine)). The liveness gap it found
+> (protocol/LO-23, #311) is fixed and proven. Everything else in the catalogue is still `specified`.
 
 ## Layout
 
@@ -161,18 +161,19 @@ How the proofs are built:
 | LO-18 | `check_LO_18_epochCompletion` | specified: empty-registry clause not covered |
 | LO-19 | `check_LO_19_commitmentLiveness` | proven (empty queues) |
 | LO-21 | `check_LO_21_epochCompletesDespiteFailures` | proven, assuming LO-23 |
-| LO-23 | `check_LO_23_violation_settlementRevertsWhenBufferShort` | **violated**, pinned (see below) |
+| LO-23 | `check_LO_23_depositUnblocksSettlement`, `check_LO_23_depositAnyPhase` | proven (fixed in #311, see below) |
 
 Not attempted yet: LO-11 (leaf-by-leaf fold order), LO-17 (clause d), LO-20 (queues, recipient behaviour), LO-22 (fuzz).
 
-### Finding: protocol/LO-23
+### Finding and fix: protocol/LO-23 (#311)
 
 A sell inside the slippage tolerance that delivers less than its estimate is accepted. At the BuyingLeg to
 ProcessVaultOperations step the realised delta is subtracted from `bufferAmount`; if the buffer is smaller, the call
-reverts on underflow. The same call reverts again, and `depositLiquidity` is Idle-only, so the epoch cannot leave
-BuyingLeg without an upgrade. Reachable only with `slippageTolerance > 0` (initially 0). Pinned in Halmos
-(`settlement succeeds iff buffer >= shortfall`) and against the real contracts in
-`test/SettlementBufferShortfall.test.ts`. No contract change was made.
+reverts on underflow and the epoch cannot leave BuyingLeg. That was only recoverable by an upgrade because
+`depositLiquidity` was Idle-only. Fix: `depositLiquidity` is now accepted in every phase (no stored commitment is
+changed by it), so the buffer can be topped up and the same settlement call
+then succeeds. Proven in Halmos (settlement succeeds iff `buffer >= shortfall`; after a deposit of the missing amount it
+succeeds with a zero buffer) and tested against the real contracts in `test/SettlementBufferShortfall.test.ts`.
 
 ### Tool notes
 

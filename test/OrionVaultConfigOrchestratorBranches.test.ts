@@ -626,7 +626,6 @@ describe("OrionVault / OrionConfig / LO edge branches", function () {
         harness,
         "SystemNotIdle",
       );
-      await expect(harness.connect(user).depositLiquidity(1)).to.be.revertedWithCustomError(harness, "SystemNotIdle");
       await expect(harness.connect(owner).withdrawLiquidity(1)).to.be.revertedWithCustomError(harness, "SystemNotIdle");
       await harness.h_setPhase(PHASE_IDLE);
 

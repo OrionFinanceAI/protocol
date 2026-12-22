@@ -382,7 +382,7 @@ describe("CEI hardening regression PoCs", function () {
       expect(await legacyLo.bufferAmount()).to.equal(1n);
     });
 
-    it("production: redeemer sees non-Idle and cannot depositLiquidity mid-fulfillRedeem", async function () {
+    it("production: redeemer never sees Idle mid-fulfillRedeem", async function () {
       const [owner, manager, strategist, lp] = await ethers.getSigners();
 
       const token = (await (await ethers.getContractFactory("CallbackERC20")).deploy(6)) as unknown as CallbackERC20;
@@ -470,10 +470,9 @@ describe("CEI hardening regression PoCs", function () {
       await harness.h_processPvoMinibatchWithEpochEnd([state], 0n);
 
       expect(await redeemer.seenIdleDuringPayout()).to.equal(false);
-      expect(await redeemer.idleGatedDepositSucceeded()).to.equal(false);
+      // The nested depositLiquidity is no longer phase-gated; in performUpkeep it is blocked by nonReentrant (see A).
       expect(await harness.currentPhase()).to.equal(PHASE_IDLE);
       expect(await orionConfig.isSystemIdle()).to.equal(true);
-      expect(await harness.bufferAmount()).to.equal(0n);
     });
   });
 });

@@ -176,14 +176,13 @@ contract LoPhaseMachineHalmosTest is LoBase {
         }
     }
 
-    /// @dev LO-09: while the phase is not Idle the listed admin setters revert. setSlippageTolerance is deliberately
+    /// @dev LO-09: while the phase is not Idle the listed admin setters revert (depositLiquidity is LO-23). setSlippageTolerance is deliberately
     ///      not in the list (#309) and the control below shows it still works.
     function check_LO_09_adminSettersFrozenWhenNotIdle(uint8 phase, uint256 x, uint256 amount) public {
         hevm.assume(phase >= 1 && phase < 5);
         _driveTo(phase);
 
-        bytes[7] memory calls = [
-            abi.encodeCall(lo.depositLiquidity, (amount)),
+        bytes[6] memory calls = [
             abi.encodeCall(lo.withdrawLiquidity, (amount)),
             abi.encodeCall(lo.updateEpochDuration, (uint32(x))),
             abi.encodeCall(lo.updateExecutionMinibatchSize, (uint8(x))),
@@ -667,13 +666,12 @@ contract LoPhaseMachineHalmosTest is LoBase {
         }
     }
 
-    /// @dev LO-23 (VIOLATED, see formal/properties.yml): characterisation of a liveness gap. A sell that delivers
-    ///      `shortfall` less than its estimate, within the slippage tolerance, is accepted and adds `-shortfall` to the
-    ///      epoch delta. At the BuyingLeg -> ProcessVaultOperations settlement that delta is subtracted from
-    ///      `bufferAmount`; if the buffer is smaller the whole call reverts, so the epoch cannot leave BuyingLeg, and
-    ///      the buffer cannot be topped up meanwhile (`depositLiquidity` is Idle-only).
-    ///      This test asserts the behaviour as it is: settlement succeeds exactly when buffer >= shortfall.
-    function check_LO_23_violation_settlementRevertsWhenBufferShort(uint256 buffer, uint256 shortfall) public {
+    /// @dev LO-23 (#311): a sell that delivers `shortfall` less than its estimate, within the slippage tolerance, is
+    ///      accepted and adds `-shortfall` to the epoch delta. The BuyingLeg -> ProcessVaultOperations settlement
+    ///      subtracts it from `bufferAmount`: it succeeds exactly when buffer >= shortfall, and otherwise reverts with
+    ///      the epoch still in BuyingLeg. `depositLiquidity` (accepted in every phase) then unblocks it, after which the settlement
+    ///      succeeds and the buffer is exactly the surplus.
+    function check_LO_23_depositUnblocksSettlement(uint256 buffer, uint256 shortfall) public {
         hevm.assume(shortfall >= 1 && shortfall <= EST && buffer <= 2 * EST);
         _fundBuffer(buffer);
         _toSellingLeg();
@@ -686,8 +684,47 @@ contract LoPhaseMachineHalmosTest is LoBase {
         assert(_perform(_sellStates(tokens)));
         assert(_phase() == 3); // the shortfall sell was accepted
 
-        bool ok = _perform(_emptyStates(config.orionVaultsLength())); // finishing the (empty) buy leg settles
+        ILiquidityOrchestrator.StatesStruct memory settle = _emptyStates(config.orionVaultsLength());
+        bool ok = _perform(settle); // finishing the (empty) buy leg settles
         assert(ok == (buffer >= shortfall));
-        if (!ok) assert(_phase() == 3); // stuck: same call reverts again, buffer cannot be topped up in this phase
+        if (ok) {
+            assert(lo.bufferAmount() == buffer - shortfall);
+        } else {
+            assert(_phase() == 3);
+            uint256 missing = shortfall - buffer;
+            underlying.mint(OWNER, missing);
+            hevm.prank(OWNER);
+            underlying.approve(address(lo), missing);
+            hevm.prank(OWNER);
+            (bool deposited, ) = address(lo).call(abi.encodeCall(lo.depositLiquidity, (missing)));
+            assert(deposited); // a reverting test path would pass silently, so assert it explicitly
+
+            assert(_perform(settle));
+            assert(_phase() == 4);
+            assert(lo.bufferAmount() == 0);
+        }
+    }
+
+    /// @dev LO-23 (guard): depositLiquidity is accepted in every phase, for any caller, moves the live buffer and the
+    ///      live balance by exactly the deposited amount, and leaves the stored epoch commitment untouched.
+    function check_LO_23_depositAnyPhase(uint8 phase, address caller, uint256 amount) public {
+        hevm.assume(phase < 5 && amount > 0 && amount <= 1e30);
+        hevm.assume(caller != address(lo));
+        _driveTo(phase);
+        underlying.mint(caller, amount);
+        hevm.prank(caller);
+        underlying.approve(address(lo), amount);
+
+        bytes32 commitment = lo.getEpochState().epochStateCommitment;
+        uint256 buffer = lo.bufferAmount();
+        uint256 balance = underlying.balanceOf(address(lo));
+
+        hevm.prank(caller);
+        (bool ok, ) = address(lo).call(abi.encodeCall(lo.depositLiquidity, (amount)));
+        assert(ok);
+        assert(lo.bufferAmount() == buffer + amount);
+        assert(underlying.balanceOf(address(lo)) == balance + amount);
+        assert(lo.getEpochState().epochStateCommitment == commitment);
+        assert(_phase() == phase);
     }
 }

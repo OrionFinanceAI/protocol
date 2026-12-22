@@ -53,7 +53,7 @@ contract LiquidityOrchestratorEpochEndHarness is LiquidityOrchestrator {
         uint16 i1 = i0 + uint16(minibatchSize);
         ++currentMinibatchIndex;
 
-        if (i1 > vaultsEpochLength || i1 == vaultsEpochLength) {
+        if (i1 >= vaultsEpochLength) {
             currentPhase = LiquidityUpkeepPhase.Idle;
             currentMinibatchIndex = 0;
             completedInCurrentMinibatch = 0;

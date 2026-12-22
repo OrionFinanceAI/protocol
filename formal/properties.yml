@@ -36,6 +36,7 @@
 #   automation-registry-live        some authorised caller keeps calling performUpkeep while an epoch is open
 #   vault-factories-honest          factories register each vault under the correct type, once
 #   vault-beacon-upgrade-governed   vault implementation upgrades go through a governed beacon owner
+#   buffer-topped-up-when-blocked   when the buffer settlement is blocked by a shortfall, someone calls depositLiquidity
 #
 
 - id: protocol/CFG-01
@@ -437,9 +438,10 @@
 # Tracked in #309
 - id: protocol/LO-09
   statement: >-
-    While the phase is not Idle, depositLiquidity, withdrawLiquidity, updateEpochDuration, updateExecutionMinibatchSize,
+    While the phase is not Idle, withdrawLiquidity, updateEpochDuration, updateExecutionMinibatchSize,
     updateMinibatchSize, updateCommitmentMinibatchSize and setTargetBufferRatio revert. setSlippageTolerance is
-    deliberately not in this list (decision on #309).
+    deliberately not in this list (decision on #309), and depositLiquidity is accepted in every phase (see
+    protocol/LO-23).
   spec_ref: null
   kind: rule
   method: halmos
@@ -564,9 +566,10 @@
 
 - id: protocol/LO-17
   statement: >-
-    bufferAmount and pendingProtocolFees change only through (a) depositLiquidity (+amount, Idle), (b) withdrawLiquidity
-    (-amount <= bufferAmount, owner, Idle), (c) claimProtocolFees (-amount <= pendingProtocolFees, owner), and (d) the
-    single BuyingLeg->ProcessVaultOperations settlement, applied exactly once per epoch.
+    bufferAmount and pendingProtocolFees change only through (a) depositLiquidity (+amount, Idle, SellingLeg or
+    BuyingLeg), (b) withdrawLiquidity (-amount <= bufferAmount, owner, Idle), (c) claimProtocolFees (-amount <=
+    pendingProtocolFees, owner), and (d) the single BuyingLeg->ProcessVaultOperations settlement, applied exactly once
+    per epoch.
   spec_ref: null
   kind: rule
   method: halmos
@@ -637,6 +640,7 @@
       "external:sp1-guest-leg-order-stable",
       "external:automation-registry-live",
       "external:execution-adapter-reports-honestly",
+      "external:buffer-topped-up-when-blocked",
       "protocol/LO-23",
     ]
   guarantees: true
@@ -661,25 +665,24 @@
   test: null
   existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/LiquidityOrchestratorSlippage.test.ts"]
 
-# Tracked in #311 (found by the #297 proofs)
+# Tracked in #311
 - id: protocol/LO-23
   statement: >-
-    Settlement liveness: the BuyingLeg->ProcessVaultOperations settlement never reverts. VIOLATED: the realised epoch
-    delta (sum over sells of executed - estimate, plus over buys of estimate - executed) is added to bufferAmount after
-    the proven bufferVariation; a net negative delta larger than bufferAmount makes _updateBufferAmount underflow and
-    the whole performUpkeep revert. The leg progress is rolled back, the same call reverts again, and depositLiquidity
-    cannot top the buffer up because it is Idle-only, so the epoch is stuck in BuyingLeg. Reachable when
-    slippageTolerance > 0 (initial value 0) and a sell delivers less than its estimate by more than the buffer (a sell
-    within the tolerance is accepted). The test pins the exact behaviour: settlement succeeds iff buffer >= shortfall,
-    for a single sell.
+    Settlement can always be unblocked: the realised epoch delta (sum over sells of executed - estimate, plus over buys
+    of estimate - executed) is added to bufferAmount at the BuyingLeg->ProcessVaultOperations settlement. The settlement
+    succeeds exactly when the buffer covers a net negative delta (checked for a single sell); otherwise the call reverts
+    and the epoch stays in BuyingLeg, but depositLiquidity (accepted in every phase, #311) restores the buffer so that
+    the same call then succeeds with a buffer equal to the surplus. A deposit raises bufferAmount and the LO balance by
+    exactly the amount and does not change the stored epoch commitment (only a leg failure re-derives it, from the
+    then-live values).
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 3, call_depth: 4, legs: "1 sell" }
-  assumes: ["external:execution-adapter-reports-honestly"]
-  guarantees: false
-  status: violated
-  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_23_violation_settlementRevertsWhenBufferShort"
+  bounds: { vaults: 2, assets: 3, call_depth: 5, legs: "1 sell" }
+  assumes: ["external:execution-adapter-reports-honestly", "external:erc20-standard"]
+  guarantees: true
+  status: proven
+  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_23_depositUnblocksSettlement"
   existing_tests: ["test/SettlementBufferShortfall.test.ts", "test/LiquidityOrchestratorBufferAccrual.test.ts"]
 
 - id: protocol/CUS-01

@@ -1,11 +1,11 @@
 /**
- * Characterisation of the BuyingLeg -> ProcessVaultOperations settlement (catalogue property protocol/LO-23, violated).
+ * The BuyingLeg -> ProcessVaultOperations settlement against a realised sell shortfall (#311, protocol/LO-23).
  * A sell inside the slippage tolerance that delivers less than its estimate adds a negative delta to the epoch. The
- * settlement subtracts it from bufferAmount; if the buffer is smaller the call reverts, the epoch stays in BuyingLeg
- * and the buffer cannot be topped up (depositLiquidity is Idle-only). These tests pin that behaviour.
+ * settlement subtracts it from bufferAmount; if the buffer is smaller the call reverts and the epoch stays in
+ * BuyingLeg (depositLiquidity is Idle-only). depositLiquidity is accepted in every phase, so the buffer can be topped up to unblock it.
  */
 import { expect } from "chai";
-import { ethers } from "./helpers/hh";
+import { ethers, networkHelpers } from "./helpers/hh";
 import type { ControllableExecutionAdapter, MockUnderlyingAsset } from "../typechain-types";
 import { deployEpochFixture, PHASE } from "./helpers/epochFixture";
 import type { EpochFixture } from "./helpers/epochFixture";
@@ -59,14 +59,61 @@ describe("Settlement vs. realised sell shortfall (LO-23)", function () {
     expect(await f.lo.getFailedEpochTokens()).to.deep.equal([]); // the shortfall sell was accepted
   }
 
-  it("a buffer smaller than the shortfall makes the settlement revert: the epoch is stuck in BuyingLeg", async function () {
+  async function topUp(amount: bigint) {
+    await f.underlying.mint(f.owner.address, amount);
+    await f.underlying.connect(f.owner).approve(await f.lo.getAddress(), amount);
+    return f.lo.connect(f.owner).depositLiquidity(amount);
+  }
+
+  it("a buffer smaller than the shortfall makes the settlement revert", async function () {
     this.timeout(120_000);
     await setup(SHORTFALL - 1n);
     const payload = await f.committedPayload();
     await expect(f.perform(payload)).to.be.revert(ethers);
     await expect(f.perform(payload)).to.be.revert(ethers); // same call, same result
     expect(await f.lo.currentPhase()).to.equal(PHASE.BuyingLeg);
-    await expect(f.lo.connect(f.owner).depositLiquidity(1n)).to.be.revertedWithCustomError(f.lo, "SystemNotIdle");
+  });
+
+  it("depositLiquidity unblocks the settlement and the epoch completes", async function () {
+    this.timeout(120_000);
+    await setup(SHORTFALL - 1n);
+    const payload = await f.committedPayload();
+    await expect(f.perform(payload)).to.be.revert(ethers);
+
+    await expect(topUp(1n)).to.emit(f.lo, "LiquidityDeposited").withArgs(f.owner.address, 1n);
+    expect(await f.lo.bufferAmount()).to.equal(SHORTFALL);
+    await f.perform(payload);
+    expect(await f.lo.currentPhase()).to.equal(PHASE.ProcessVaultOperations);
+    expect(await f.lo.bufferAmount()).to.equal(0n);
+  });
+
+  it("depositLiquidity is accepted in every phase and does not touch the stored epoch commitment", async function () {
+    this.timeout(120_000);
+    f = await deployEpochFixture();
+    await f.createVault();
+    await f.underlying.mint(f.owner.address, 10n);
+    await f.underlying.connect(f.owner).approve(await f.lo.getAddress(), 10n);
+    const lo = f.lo.connect(f.owner);
+
+    await lo.depositLiquidity(1n); // Idle
+    await networkHelpers.time.increase(Number(await f.lo.epochDuration()) + 1);
+    await f.perform(); // StateCommitment
+    expect(await f.lo.currentPhase()).to.equal(PHASE.StateCommitment);
+    await lo.depositLiquidity(1n); // StateCommitment
+    await f.perform(); // seal -> SellingLeg
+    expect(await f.lo.currentPhase()).to.equal(PHASE.SellingLeg);
+
+    await expect(lo.depositLiquidity(0n)).to.be.revertedWithCustomError(f.lo, "AmountMustBeGreaterThanZero");
+    const sealed = (await f.lo.getEpochState()).epochStateCommitment;
+    await lo.depositLiquidity(1n); // SellingLeg
+    expect((await f.lo.getEpochState()).epochStateCommitment).to.equal(sealed); // deposits are not re-committed
+    await f.perform(await f.committedPayload());
+    expect(await f.lo.currentPhase()).to.equal(PHASE.BuyingLeg);
+    await lo.depositLiquidity(1n); // BuyingLeg
+    await f.perform(await f.committedPayload());
+    expect(await f.lo.currentPhase()).to.equal(PHASE.ProcessVaultOperations);
+    await lo.depositLiquidity(1n); // ProcessVaultOperations
+    expect(await f.lo.bufferAmount()).to.equal(5n);
   });
 
   it("control: a buffer covering the shortfall settles and the epoch proceeds", async function () {
