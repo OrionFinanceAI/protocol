@@ -3,8 +3,9 @@
 Bounded symbolic execution of the core contracts with [Halmos](https://github.com/a16z/halmos). Hardhat stays the
 primary toolchain; this directory adds a Foundry-compatible build next to it. Tracking issue: #295 (spike: #297).
 
-> Status: the property catalogue (#296) is in place; **no property beyond two trivial access-control rules has a proof yet**.
-> The `check_` tests here are the feasibility spike (#297 onwards turns catalogue rows into proofs).
+> Status: the property catalogue (#296) is in place and the LiquidityOrchestrator phase machine is proven within
+> bounds (#297, see [Proofs](#proofs-liquidityorchestrator-phase-machine)). One property is recorded as **violated**
+> (protocol/LO-23, a liveness gap, with a pinned counterexample). Everything else in the catalogue is still `specified`.
 
 ## Layout
 
@@ -12,7 +13,7 @@ primary toolchain; this directory adds a Foundry-compatible build next to it. Tr
 | ----------------------- | --------------------------------------------------------------------------- |
 | `foundry.toml` (root)   | Mirrors `hardhat.config.ts`: solc 0.8.34, optimizer 10 runs, viaIR, cancun  |
 | `halmos.toml` (root)    | Halmos defaults (`check_` prefix, loop bound 3, build dir `formal/out`)     |
-| `formal/test/`          | Halmos tests (`*.halmos.t.sol`) and the shared harness `FormalBase.sol`     |
+| `formal/test/`          | Halmos tests (`*.halmos.t.sol`) and the harnesses `FormalBase.sol`, `LoBase.sol` |
 | `formal/properties.yml` | Property catalogue, source of truth (`protocol/<AREA>-<NN>`, public IDs and `external:` only) |
 | `formal/PROPERTIES.md`  | Generated readable table of the catalogue (do not edit)                     |
 | `formal/scripts/properties.py` | `check` validates the catalogue, `render` regenerates `PROPERTIES.md`  |
@@ -120,3 +121,69 @@ formal/.venv/bin/python -I formal/scripts/properties.py render    # refresh form
 Status vocabulary: `todo` (statement incomplete or blocked on a spec decision), `specified` (precise, no proof yet),
 `proven` (within the recorded bounds), `violated`, `out-of-scope`. `existing_tests` is a repo-local extension to the
 cross-repo schema that lists the Hardhat tests already exercising a property.
+
+## Proofs: LiquidityOrchestrator phase machine
+
+`formal/test/LoPhaseMachine.halmos.t.sol` (harness: `LoBase.sol`). Phases: 0 Idle, 1 StateCommitment, 2 SellingLeg,
+3 BuyingLeg, 4 ProcessVaultOperations. Run one proof: `formal/.venv/bin/halmos --contract LoPhaseMachineHalmosTest --function check_LO_04`.
+
+How the proofs are built:
+
+- Every proof starts from a state reached through **real calls** (`_driveTo`, `_toSellingLeg`, ...), never from a forged storage
+  value, so no unreachable state can produce a false counterexample. Only the interesting inputs are symbolic: caller, time,
+  minibatch sizes (1..2), leg shape (0..2 entries from underlying / B / C, amount 0 or not), slippage tolerance (0..10000,
+  changed in any phase, #309), adapter outcome (revert or any reported amount), and arbitrary calldata
+  (`svm.createCalldata`).
+- The SP1 verifier is an always-accepting `MockSP1Verifier` (`external:sp1-verifier-sound`). Payloads are built the way the
+  guest does: input commitment = stored commitment, output commitment = keccak of the encoded states.
+- Asset C sits behind `FormalExecutionAdapter`, a hostile adapter: it can revert, report any amount, and call back into the
+  protocol with arbitrary calldata. Asset B uses the honest mock adapter.
+- Multi-call proofs model the guest after a failure: the re-proved legs drop the failed tokens and keep the executed prefix
+  (`external:sp1-guest-skips-failed-tokens`, `external:sp1-guest-leg-order-stable`).
+
+| Row | Test | Result |
+| --- | ---- | ------ |
+| LO-01 | `Probe.halmos.t.sol::check_LO_01_pause_onlyAdminOrGuardian` | proven |
+| LO-02 | `check_LO_02_unpause_onlyOwner` | proven |
+| LO-03 | `check_LO_03_ownerOnlyEntrypoints`, `check_LO_03_zeroAndRangeRejected` | proven |
+| LO-04 | `check_LO_04_performUpkeep_gating` (+ control) | proven |
+| LO-05 | `check_LO_05_callbackGating` | specified: no decommissioned vault in the harness |
+| LO-06 | `check_LO_06_pairsAlongEpoch`, `check_LO_06_legMidState`, plus the leg and window proofs | proven |
+| LO-07 | `check_LO_07_phaseWrittenOnlyByPerformUpkeep` (symbolic calldata, every phase, `upgradeToAndCall` excluded: UPG-02) | proven |
+| LO-08 | `check_LO_08_idleStartsIffDue` | specified: the empty-registry clause is not covered |
+| LO-09 | `check_LO_09_adminSettersFrozenWhenNotIdle` (+ control) | proven |
+| LO-10 | `check_LO_10_epochCounterStep` (+ the assertion in the LO-07 proof) | proven |
+| LO-12 | `check_LO_12_legStep` | proven under `sp1-guest-leg-order-stable` |
+| LO-13 | `check_LO_13_vaultOperationsWindows` | proven (empty queues) |
+| LO-14 | `check_LO_14_failureIsolation` | specified: epoch delta and events of the reverted frame are not observable here |
+| LO-15 | `check_LO_15_approvalsCleared` | proven |
+| LO-16 | `check_LO_16_reentrantAdapter` (adapter calls back into the LO) | specified: vault, config and price-adapter callbacks not covered |
+| LO-18 | `check_LO_18_epochCompletion` | specified: empty-registry clause not covered |
+| LO-19 | `check_LO_19_commitmentLiveness` | proven (empty queues) |
+| LO-21 | `check_LO_21_epochCompletesDespiteFailures` | proven, assuming LO-23 |
+| LO-23 | `check_LO_23_violation_settlementRevertsWhenBufferShort` | **violated**, pinned (see below) |
+
+Not attempted yet: LO-11 (leaf-by-leaf fold order), LO-17 (clause d), LO-20 (queues, recipient behaviour), LO-22 (fuzz).
+
+### Finding: protocol/LO-23
+
+A sell inside the slippage tolerance that delivers less than its estimate is accepted. At the BuyingLeg to
+ProcessVaultOperations step the realised delta is subtracted from `bufferAmount`; if the buffer is smaller, the call
+reverts on underflow. The same call reverts again, and `depositLiquidity` is Idle-only, so the epoch cannot leave
+BuyingLeg without an upgrade. Reachable only with `slippageTolerance > 0` (initially 0). Pinned in Halmos
+(`settlement succeeds iff buffer >= shortfall`) and against the real contracts in
+`test/SettlementBufferShortfall.test.ts`. No contract change was made.
+
+### Tool notes
+
+- `hevm.prank` applies to the next call, and a `new Contract()` counts as a call: create first, prank after.
+- A symbolic size that becomes an array length or memory offset (`NotConcreteError`) must be dispatched as literals
+  (`if (size == 1) f(1); else f(2);`). Several proofs do this.
+- Symbolic `mulDiv` operands time out: leg estimates are concrete, the tolerance and reported amounts are symbolic.
+- Run time (Apple Silicon, one `--function` each): all rows not listed below finish in under 30 s; LO-07 ~3 min, LO-12 ~6 min,
+  LO-16 ~10 min, LO-21 ~13 min, `check_LO_06_legMidState` ~24 min (1383 paths). Run them separately and in parallel; they share one build,
+  so start one first and the others after its build finished.
+- Mutation check: eight deliberate contract mutations (no `whenNotPaused`, epoch counter bumped twice, vault window index not
+  advanced, buy approval not cleared, `updateMinibatchSize` not Idle-gated, failed list not cleared, guardian allowed to
+  unpause, commitment sealed one vault early) and a phase write from `setSlippageTolerance` were each caught by the proof that
+  covers them (LO-04, LO-10, LO-13, LO-15, LO-09, LO-18, LO-02, LO-19, LO-07).
