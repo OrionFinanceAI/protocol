@@ -661,7 +661,7 @@
   test: null
   existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/LiquidityOrchestratorSlippage.test.ts"]
 
-# Found by the #297 proofs; to be tracked as its own issue
+# Tracked in #311 (found by the #297 proofs)
 - id: protocol/LO-23
   statement: >-
     Settlement liveness: the BuyingLeg->ProcessVaultOperations settlement never reverts. VIOLATED: the realised epoch
