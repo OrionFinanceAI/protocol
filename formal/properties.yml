@@ -1002,17 +1002,19 @@
 - id: protocol/VLT-17
   statement: >-
     Settlement liveness w.r.t. access-control contracts: fulfillDeposit and fulfillRedeem do not revert because of the
-    behaviour (revert, out-of-gas-like loops, malformed returns) of the manager-configured deposit, holder or transfer
-    access-control contracts.
+    behaviour of the manager-configured deposit, holder or transfer access-control contracts. The holder check in
+    fulfillDeposit is a staticcall capped at HOLDER_ACCESS_CONTROL_GAS_CAP gas with a one-word return check; a revert,
+    gas exhaustion, malformed return or missing code counts as "not allowed" and the shares are escrowed as a claim
+    (VLT-16). The call reverts with InsufficientGas rather than misclassify when the transaction cannot afford the cap.
   spec_ref: null
   kind: rule
   method: halmos
   bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 1 }
   assumes: []
   guarantees: true
-  status: todo
+  status: specified
   test: null
-  existing_tests: ["test/InvestorAccessControl.test.ts"]
+  existing_tests: ["test/HolderAccessControlLiveness.test.ts", "test/InvestorAccessControl.test.ts"]
 
 - id: protocol/VLT-18
   statement: >-

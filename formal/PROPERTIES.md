@@ -5,7 +5,7 @@
 Source of truth: [`properties.yml`](properties.yml) (issue #296). Status and method definitions are in its header.
 Every proof is bounded: `bounds` records what each property is checked at.
 
-80 properties. Status: 76 specified, 4 todo. Method: 6 fuzz, 72 halmos, 2 structural.
+80 properties. Status: 77 specified, 3 todo. Method: 6 fuzz, 72 halmos, 2 structural.
 
 ## CFG: OrionConfig
 
@@ -100,7 +100,7 @@ Every proof is bounded: `bounds` records what each property is checked at.
 | VLT-14 | Redemption payout isolation: for each request fulfillRedeem moves exactly the computed underlying amount out of the LO, either to the user or, if that transfer fails, to the vault as an escrowed claim; a failing recipient never makes fulfillRedeem revert. | rule | halmos | vaults=1, users=2, queue_len=2, call_depth=1 | external:erc20-standard | specified | `test/RedemptionRecipientBlacklist.test.ts` |
 | VLT-15 | Batch sums: pendingRedeem(k) equals the sum of the first min(len, k) requests; shares burned by fulfillRedeem equal the shares of the processed requests. | rule | halmos | vaults=1, users=2, queue_len=2, call_depth=1 | - | specified | `test/BatchLimitConsistency.test.ts` |
 | VLT-16 | Deposit mint-or-escrow: for each processed deposit request, shares are minted either to the user (holder access control allows) or to the vault with an equal pending share claim; the total minted equals the priced amount in both cases. | rule | halmos | vaults=1, users=2, queue_len=2, call_depth=1 | - | specified | `test/InvestorAccessControl.test.ts` |
-| VLT-17 | Settlement liveness w.r.t. access-control contracts: fulfillDeposit and fulfillRedeem do not revert because of the behaviour (revert, out-of-gas-like loops, malformed returns) of the manager-configured deposit, holder or transfer access-control contracts. | rule | halmos | vaults=1, users=2, queue_len=2, call_depth=1 | - | todo | `test/InvestorAccessControl.test.ts` |
+| VLT-17 | Settlement liveness w.r.t. access-control contracts: fulfillDeposit and fulfillRedeem do not revert because of the behaviour of the manager-configured deposit, holder or transfer access-control contracts. The holder check in fulfillDeposit is a staticcall capped at HOLDER_ACCESS_CONTROL_GAS_CAP gas with a one-word return check; a revert, gas exhaustion, malformed return or missing code counts as "not allowed" and the shares are escrowed as a claim (VLT-16). The call reverts with InsufficientGas rather than misclassify when the transaction cannot afford the cap. | rule | halmos | vaults=1, users=2, queue_len=2, call_depth=1 | - | specified | `test/HolderAccessControlLiveness.test.ts`, `test/InvestorAccessControl.test.ts` |
 | VLT-18 | Decommissioned redemption bound: the sum of previewRedeem over any set of share holdings whose total is <= totalSupply is <= totalAssets, so synchronous redemptions of a decommissioned vault can never underflow _totalAssets or exceed what the vault holds. | arithmetic | fuzz | holders=4, decimals=6..18 | VLT-01 | specified | `test/VaultDecommissioning.test.ts` |
 | VLT-19 | Transparent intent validity: a submitted intent is non-empty, has no duplicate token, contains only whitelisted assets and weights summing to exactly 10**strategistIntentDecimals; otherwise submitIntent reverts. | rule | halmos | vaults=1, assets=2, intent_len=2, call_depth=1 | - | specified | `test/TransparentVault.test.ts` |
 
