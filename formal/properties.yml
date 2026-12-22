@@ -1012,10 +1012,12 @@
 - id: protocol/VLT-17
   statement: >-
     Settlement liveness w.r.t. access-control contracts: fulfillDeposit does not revert because of the behaviour of the
-    manager-configured holder access-control contract. The holder check in fulfillDeposit is a low-level staticcall with
-    a 100_000 gas cap that accepts only a one-word return equal to 1; a revert, gas exhaustion, empty, malformed or
-    oversized return, or missing code counts as "not allowed" and the shares are escrowed as a claim (VLT-16).
-    fulfillRedeem does not call the holder access control.
+    manager-configured holder access-control contract. The holder check (_holderAccessControlAllows, shared by
+    fulfillDeposit, requestDeposit, claimShares and maxDeposit) is a low-level staticcall with a 100_000 gas cap that
+    accepts only a one-word return equal to 1; a revert, gas exhaustion, empty, malformed or oversized return, or
+    missing code counts as "not allowed". In fulfillDeposit the shares are then escrowed as a claim (VLT-16);
+    requestDeposit reverts with ShareHoldNotAllowed and maxDeposit returns 0. Share transfers (_update) still call the
+    holder access control directly. fulfillRedeem does not call it.
   spec_ref: null
   kind: rule
   method: halmos

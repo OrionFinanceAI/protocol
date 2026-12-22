@@ -125,6 +125,18 @@ describe("Holder access-control liveness (#306)", function () {
     });
   });
 
+  it("the same safe check applies to new requests: requestDeposit is refused cleanly and maxDeposit is 0", async function () {
+    await networkHelpers.setCode(await acl.getAddress(), ALWAYS_REVERT);
+
+    await f.underlying.mint(f.user.address, DEPOSIT);
+    await f.underlying.connect(f.user).approve(await vault.getAddress(), DEPOSIT);
+    await expect(vault.connect(f.user).requestDeposit(DEPOSIT)).to.be.revertedWithCustomError(
+      vault,
+      "ShareHoldNotAllowed",
+    );
+    expect(await vault.maxDeposit(f.user.address)).to.equal(0n);
+  });
+
   it("escrowed shares are not lost: once the ACL works again the user claims them", async function () {
     await driveToVaultOperations();
     const code = await ethers.provider.getCode(await acl.getAddress());
