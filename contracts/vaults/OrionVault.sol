@@ -492,17 +492,15 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
             holderAccessControl == address(0) || IOrionHolderAccessControl(holderAccessControl).canHoldShares(account);
     }
 
-    /// @dev Settlement variant: a failing or out-of-gas holder access control counts as "not allowed" so it cannot
-    ///      block deposit fulfilment (the shares are escrowed instead).
+    /// @dev Settlement variant: anything other than a clean `true` (revert, out of gas, empty or malformed return,
+    ///      no code) counts as "not allowed", so a faulty holder access control cannot block deposit fulfilment.
+    ///      Low-level call instead of try/catch: try/catch does not catch a failure to decode the return data.
     function _holderAccessControlAllowsOrFalse(address account) internal view returns (bool) {
         if (holderAccessControl == address(0)) return true;
-        try IOrionHolderAccessControl(holderAccessControl).canHoldShares{ gas: 100_000 }(account) returns (
-            bool allowed
-        ) {
-            return allowed;
-        } catch {
-            return false;
-        }
+        (bool success, bytes memory ret) = holderAccessControl.staticcall{ gas: 100_000 }(
+            abi.encodeCall(IOrionHolderAccessControl.canHoldShares, (account))
+        );
+        return success && ret.length == 32 && abi.decode(ret, (uint256)) == 1;
     }
 
     function _canRequestDeposit(address account) internal view returns (bool) {

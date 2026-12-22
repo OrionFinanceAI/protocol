@@ -1,7 +1,7 @@
 /**
  * Liveness of epoch processing against a misbehaving manager-configured holder access-control contract (#306,
  * catalogue property protocol/VLT-17). ERC-165 support is only checked when the contract is set, so it can later
- * revert or loop; the hostile behaviours are simulated by overwriting the contract's code.
+ * revert, loop or answer garbage; the hostile behaviours are simulated by overwriting its code.
  */
 import { expect } from "chai";
 import { ethers, networkHelpers } from "./helpers/hh";
@@ -13,6 +13,11 @@ import { resetNetwork } from "./helpers/resetNetwork";
 
 const ALWAYS_REVERT = "0x5f5ffd"; // PUSH0 PUSH0 REVERT
 const INFINITE_LOOP = "0x5b5f56"; // JUMPDEST PUSH0 JUMP
+const RETURN_TRUE = "0x60015f5260205ff3"; // returns one word = 1
+const RETURN_TWO = "0x60025f5260205ff3"; // returns one word = 2 (not a canonical bool)
+const RETURN_TWO_WORDS = "0x60015f52600160205260405ff3"; // returns (1, 1): too long
+const RETURN_EMPTY = "0x00"; // STOP: succeeds with empty return data
+const RETURN_LARGE = "0x62018000 5ff3".replace(" ", ""); // returns 96 KiB of zeros (return-data bomb)
 
 describe("Holder access-control liveness (#306)", function () {
   let f: EpochFixture;
@@ -86,6 +91,38 @@ describe("Holder access-control liveness (#306)", function () {
 
     expect(await f.lo.currentPhase()).to.equal(PHASE.Idle);
     expect(await vault.pendingShareClaim(f.user.address)).to.be.gt(0n);
+  });
+
+  describe("malformed or empty answers are treated as not allowed (not a revert of the whole settlement)", function () {
+    const cases: [string, string][] = [
+      ["no code at the address", "0x"],
+      ["empty return data", RETURN_EMPTY],
+      ["a non-boolean word", RETURN_TWO],
+      ["a two-word return", RETURN_TWO_WORDS],
+      ["a 96 KiB return-data bomb", RETURN_LARGE],
+    ];
+    for (const [name, code] of cases) {
+      it(name, async function () {
+        await driveToVaultOperations();
+        await networkHelpers.setCode(await acl.getAddress(), code);
+
+        await settle();
+
+        expect(await f.lo.currentPhase()).to.equal(PHASE.Idle);
+        expect(await vault.balanceOf(f.user.address)).to.equal(0n);
+        expect(await vault.pendingShareClaim(f.user.address)).to.be.gt(0n);
+      });
+    }
+
+    it("control: a clean one-word true is accepted", async function () {
+      await driveToVaultOperations();
+      await networkHelpers.setCode(await acl.getAddress(), RETURN_TRUE);
+
+      await settle();
+
+      expect(await vault.balanceOf(f.user.address)).to.be.gt(0n);
+      expect(await vault.pendingShareClaim(f.user.address)).to.equal(0n);
+    });
   });
 
   it("escrowed shares are not lost: once the ACL works again the user claims them", async function () {
