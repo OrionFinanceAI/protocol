@@ -430,6 +430,7 @@
   test: null
   existing_tests: ["test/orchestrator/Orchestrators.test.ts"]
 
+# Tracked in #309
 - id: protocol/LO-09
   statement: >-
     While the phase is not Idle, depositLiquidity, withdrawLiquidity, updateEpochDuration, updateExecutionMinibatchSize,
@@ -473,6 +474,7 @@
   test: null
   existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
 
+# Tracked in #308
 - id: protocol/LO-12
   statement: >-
     Leg cursor: in SellingLeg/BuyingLeg, (currentMinibatchIndex, completedInCurrentMinibatch) never points past the end
@@ -607,6 +609,7 @@
   test: null
   existing_tests: []
 
+# Tracked in #308
 - id: protocol/LO-21
   statement: >-
     Liveness (legs): a failed leg entry cannot block the epoch indefinitely: each performUpkeep in a leg either advances
@@ -622,6 +625,7 @@
   test: null
   existing_tests: []
 
+# Tracked in #309
 - id: protocol/LO-22
   statement: >-
     Slippage envelope: a sell is accepted only if executed >= floor(est * (BPS - tol) / BPS); a buy approval to the
@@ -994,6 +998,7 @@
   test: null
   existing_tests: ["test/InvestorAccessControl.test.ts"]
 
+# Tracked in #306
 - id: protocol/VLT-17
   statement: >-
     Settlement liveness w.r.t. access-control contracts: fulfillDeposit and fulfillRedeem do not revert because of the
@@ -1067,6 +1072,7 @@
   test: null
   existing_tests: ["test/FeeCooldown.test.ts"]
 
+# Tracked in #307
 - id: protocol/FEE-03
   statement: >-
     Vault fee rates never exceed a configured maximum. The maximum is NOT yet defined: the NatSpec of updateFeeModel
@@ -1198,6 +1204,7 @@
   test: null
   existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
 
+# Tracked in #309
 - id: protocol/COM-05
   statement: >-
     Commitment structure: commitment = keccak(protocolStateHash, assetsHash, vaultsHash), where vaultsHash is the
@@ -1215,6 +1222,7 @@
   test: null
   existing_tests: ["test/EpochStateCommitmentBinding.test.ts", "test/helpers/protocolStateHash.ts"]
 
+# Tracked in #309
 - id: protocol/COM-06
   statement: >-
     Epoch snapshots are frozen: from StateCommitment start until the epoch ends, vaultsEpoch, the epoch prices, the
