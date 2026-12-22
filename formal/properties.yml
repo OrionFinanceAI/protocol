@@ -1,17 +1,42 @@
-# Machine-readable property catalogue for `protocol` (schema: cross-repo FV ADR).
+# Machine-readable property catalogue for `protocol` (schema: cross-repo FV ADR). Source of truth for issue #296;
+# `formal/PROPERTIES.md` is generated from this file (`python -I formal/scripts/properties.py render`).
 #
-# Rules:
+# Rules
 #   - IDs are `protocol/<AREA>-<NN>`; they never change meaning, retired IDs are marked, not reused.
 #   - This repo is public: `assumes` may only list public IDs (`protocol/...`) or `external:<name>` entries.
-#   - "proven" always means "proven within the recorded bounds".
-#   - Halmos tests are named `check_<AREA>_<NN>_<slug>`.
+#   - "proven" always means "proven within the recorded `bounds`" (bounded symbolic execution, not induction).
+#   - Halmos tests are named `check_<AREA>_<NN>_<slug>`; `test:` is null until the test exists.
 #
-# kind:       rule | invariant | arithmetic | structural
-# method:     halmos | verus | fuzz | structural | out-of-scope
-# status:     todo | specified | proven | violated | out-of-scope
+# Fields
+#   kind:           rule | invariant | arithmetic | structural
+#   method:         halmos | verus | fuzz | structural | out-of-scope
+#   status:         todo (statement incomplete or blocked) | specified (precise, test not yet proven) | proven | violated
+#                   | out-of-scope
+#   existing_tests: repo-local extension (not in the cross-repo schema): current Hardhat tests that exercise the property.
+#   guarantees:     true = other repos may cite this ID as an assumption.
 #
-# The two rows below are FEASIBILITY SEEDS from the Halmos spike (#297), not the real catalogue (#296).
-# They exist to exercise the schema and the toolchain; area names and numbering are provisional.
+# Method policy (from the Halmos spike, #297): control-flow, access-control, state-machine and accounting-conservation
+# properties are `halmos`. Anything that needs `Math.mulDiv` with symbolic operands is `fuzz` (solver timeouts) unless
+# an abstraction is found. Hostile adapters, tokens and access-control contracts are modelled by symbolic mock
+# contracts inside the Halmos tests, so properties that must hold against them carry no assumption on them.
+#
+# Areas
+#   CFG OrionConfig   REG PriceAdapterRegistry   UPG upgradeability   LO LiquidityOrchestrator lifecycle
+#   CUS custody       VLT vault accounting/flows FEE fees              COM state commitment
+#
+# External assumptions (`external:<name>`); the mapping to guarantees of other components lives outside this repo.
+#   erc20-standard                  underlying token: no fee-on-transfer, no rebasing, no transfer hooks, honest balanceOf
+#   price-adapter-available         price adapters return a non-reverting price when queried at epoch start
+#   sp1-verifier-sound              verifyProof accepts only proofs of the committed program with the given public values
+#   sp1-guest-commitment-honest     the proven program computes outputs exactly as specified from the committed inputs
+#   sp1-guest-buffer-accounting     proven bufferVariation / fees conserve underlying across the epoch
+#   sp1-guest-leg-order-stable      after a failed leg entry the re-proved leg arrays keep already-executed positions
+#   sp1-guest-skips-failed-tokens   tokens in the failed list are excluded from re-proved legs
+#   execution-adapter-reports-honestly  executed amounts returned by an adapter equal the token movements it caused
+#   automation-registry-live        some authorised caller keeps calling performUpkeep while an epoch is open
+#   vault-factories-honest          factories register each vault under the correct type, once
+#   vault-beacon-upgrade-governed   vault implementation upgrades go through a governed beacon owner
+#
 
 - id: protocol/CFG-01
   statement: >-
@@ -23,7 +48,273 @@
   assumes: []
   guarantees: true
   status: specified
-  test: formal/test/Smoke.halmos.t.sol::check_CFG_01_setMaxFulfillBatchSize_onlyOwner
+  test: "formal/test/Smoke.halmos.t.sol::check_CFG_01_setMaxFulfillBatchSize_onlyOwner"
+  existing_tests: ["test/OrionConfigVault.test.ts"]
+
+- id: protocol/CFG-02
+  statement: >-
+    Every onlyOwner entrypoint of OrionConfig (updateProtocolFees, setLiquidityOrchestrator, setVaultFactory,
+    setEncryptedVaultFactory, setPriceAdapterRegistry, setProtocolRiskFreeRate, setFeeChangeCooldownDuration,
+    setMaxFulfillBatchSize, setGuardian, setHpkePublicKey, addWhitelistedAsset, removeWhitelistedAsset,
+    removeWhitelistedManager, setMaxOrionVaults) reverts for every caller other than owner(). Parametric over the
+    selector set. Subsumes protocol/CFG-01.
+  spec_ref: "docs/OrionConfig.md"
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionConfigVault.test.ts"]
+
+- id: protocol/CFG-03
+  statement: >-
+    setMinDepositAmount, setMinRedeemAmount and addWhitelistedManager succeed only for owner() or guardian; every other
+    caller reverts.
+  spec_ref: "docs/OrionConfig.md"
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionConfigVault.test.ts", "test/MinimumAmountDOS.test.ts"]
+
+- id: protocol/CFG-04
+  statement: >-
+    Every parameter setter that carries the isSystemIdle check (updateProtocolFees, setProtocolRiskFreeRate,
+    setMinDepositAmount, setMinRedeemAmount, setFeeChangeCooldownDuration, setMaxFulfillBatchSize, setVaultFactory,
+    setEncryptedVaultFactory, addWhitelistedAsset, removeWhitelistedAsset, removeWhitelistedManager, removeOrionVault)
+    reverts whenever LiquidityOrchestrator.currentPhase() != Idle.
+  spec_ref: "docs/OrionConfig.md"
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionConfigVault.test.ts", "test/LiquidityOrchestratorPhases.test.ts"]
+
+- id: protocol/CFG-05
+  statement: >-
+    The wiring setters setLiquidityOrchestrator, setVaultFactory, setEncryptedVaultFactory and setPriceAdapterRegistry
+    each succeed at most once and never accept address(0); a second call reverts with AlreadyRegistered.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionConfigVault.test.ts"]
+
+- id: protocol/CFG-06
+  statement: >-
+    Vault cap: after any sequence of addOrionVault / completeVaultDecommissioning / setMaxOrionVaults calls,
+    orionVaultsLength() <= maxOrionVaults; setMaxOrionVaults(n) reverts when n == 0 or n < orionVaultsLength().
+  spec_ref: null
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 3 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/MaxOrionVaults.test.ts"]
+
+- id: protocol/CFG-07
+  statement: >-
+    Vault registry consistency: a vault is in at most one of {transparent, encrypted}; every vault in
+    decommissioningInProgress is still registered; decommissioned vaults are not registered and not in progress;
+    completeVaultDecommissioning moves a vault from (registered, in progress) to decommissioned atomically.
+  spec_ref: null
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 3 }
+  assumes: ["external:vault-factories-honest"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/VaultDecommissioning.test.ts", "test/ManagerRemoval.test.ts"]
+
+- id: protocol/CFG-08
+  statement: >-
+    The underlying asset is whitelisted for the whole life of the contract: removeWhitelistedAsset(underlying) reverts
+    and isWhitelisted(underlying) stays true across any call sequence.
+  spec_ref: null
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 3 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionConfigVault.test.ts"]
+
+- id: protocol/CFG-09
+  statement: >-
+    Asset removal is two-step: removeWhitelistedAsset only records the asset as decommissioning and leaves it
+    whitelisted; whitelistedAssets drops it only inside completeAssetsRemoval (LO-only), and only if the asset is not in
+    the failedTokens argument.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  assumes: ["protocol/LO-18"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionConfigVault.test.ts", "test/LiquidityOrchestratorEpochEnd.test.ts"]
+
+- id: protocol/CFG-10
+  statement: >-
+    removeWhitelistedManager(m) is atomic: afterwards m is not whitelisted and every registered vault whose manager is m
+    is in decommissioningInProgress with isDecommissioning set on the vault; vaults of other managers are untouched.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/ManagerRemoval.test.ts"]
+
+- id: protocol/CFG-11
+  statement: >-
+    removeOrionVault(v) succeeds only when the system is Idle, v is registered, and the caller is owner() or
+    v.manager(); it never removes v from the registry directly (only marks it decommissioning).
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionConfigVault.test.ts"]
+
+- id: protocol/CFG-12
+  statement: >-
+    Ownership transfer is two-step: owner() changes to a non-zero address only through acceptOwnership() by the pending
+    owner nominated by the previous owner; transferOwnership alone never changes owner(). The one exception is the
+    inherited renounceOwnership(), which the owner can call to set owner() to address(0) in a single step (irreversible;
+    owner-only functions are then unusable). Because the LO, registry and factories read owner() from OrionConfig, the
+    LO admin is by construction the config owner at all times.
+  spec_ref: "docs/OrionConfig.md"
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/Upgrade.test.ts"]
+
+- id: protocol/CFG-13
+  statement: >-
+    Config callbacks are gated: addOrionVault only by the registered transparent or encrypted factory;
+    completeVaultDecommissioning and completeAssetsRemoval only by the registered LiquidityOrchestrator; all other
+    callers revert.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionConfigVault.test.ts"]
+
+- id: protocol/REG-01
+  statement: >-
+    PriceAdapterRegistry.setPriceAdapter succeeds only when called by OrionConfig.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/PriceAdapterRegistry.test.ts"]
+
+- id: protocol/REG-02
+  statement: >-
+    getPrice(asset) never returns 0: it returns 10**priceAdapterDecimals for the underlying, reverts when no adapter is
+    set or the adapter reports a zero raw price, and otherwise returns the decimal-normalised price floored to a minimum
+    of 1.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { assets: 2, call_depth: 1 }
+  assumes: ["external:price-adapter-available"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/PriceAdapterRegistry.test.ts", "test/LiquidityOrchestratorRegistryLiveRead.test.ts"]
+
+- id: protocol/UPG-01
+  statement: >-
+    setUpgradeTimelock on OrionConfig, LiquidityOrchestrator, PriceAdapterRegistry and both vault factories: while no
+    timelock is set only owner() may set one; once set only the current timelock may replace it; address(0) is never
+    accepted; owner() cannot bypass an active timelock.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/UpgradeTimelock.test.ts"]
+
+- id: protocol/UPG-02
+  statement: >-
+    upgradeToAndCall on any of the five UUPS contracts succeeds only for the active timelock when one is set, otherwise
+    only for owner().
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { call_depth: 1 }
+  assumes: ["protocol/UPG-01"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/Upgrade.test.ts", "test/UpgradeTimelock.test.ts"]
+
+- id: protocol/UPG-03
+  statement: >-
+    Initialisation: implementation contracts can never be initialised (constructor disables initialisers); initialize on
+    a proxy succeeds exactly once and a second call reverts.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/Upgrade.test.ts"]
+
+- id: protocol/UPG-04
+  statement: >-
+    Upgrades preserve storage layout: the new implementation's layout is append-only with respect to the deployed one
+    (oz-renamed-from slots retained, __gap consumed consistently), checked per release. Vault implementations are
+    upgraded through the beacon, whose owner and process are outside the contracts in this repository.
+  spec_ref: null
+  kind: structural
+  method: structural
+  bounds: {}
+  assumes: ["external:vault-beacon-upgrade-governed"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/Upgrade.test.ts"]
 
 - id: protocol/LO-01
   statement: >-
@@ -35,4 +326,936 @@
   assumes: []
   guarantees: true
   status: specified
-  test: formal/test/Probe.halmos.t.sol::check_LO_01_pause_onlyAdminOrGuardian
+  test: "formal/test/Probe.halmos.t.sol::check_LO_01_pause_onlyAdminOrGuardian"
+  existing_tests: ["test/ProtocolPause.test.ts"]
+
+- id: protocol/LO-02
+  statement: >-
+    unpause succeeds only for owner(); the guardian cannot unpause.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/ProtocolPause.test.ts"]
+
+- id: protocol/LO-03
+  statement: >-
+    The owner-only LO entrypoints (updateExecutionMinibatchSize, updateMinibatchSize, updateCommitmentMinibatchSize,
+    updateAutomationRegistry, updateVerifier, updateVKey, setTargetBufferRatio, setSlippageTolerance, withdrawLiquidity,
+    claimProtocolFees) revert for every other caller; updateEpochDuration additionally admits the guardian. Zero values
+    and zero addresses are rejected where the code says so.
+  spec_ref: "docs/LiquidityOrchestrator.md"
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorPhases.test.ts", "test/orchestrator/OrchestratorConfiguration.test.ts"]
+
+- id: protocol/LO-04
+  statement: >-
+    performUpkeep reverts unless the caller is owner() or automationRegistry, and reverts while paused, in every phase.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorPhases.test.ts", "test/ProtocolPause.test.ts"]
+
+- id: protocol/LO-05
+  statement: >-
+    Callback gating: returnDepositFunds, transferVaultFees and transferRedemptionFunds succeed only for a registered or
+    decommissioned vault; withdraw only for a decommissioned vault; setExecutionAdapter only for OrionConfig;
+    _executeSell and _executeBuy only for the LO itself.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorCallbacks.test.ts", "test/reentrancy/CeiHardeningRegression.test.ts"]
+
+- id: protocol/LO-06
+  statement: >-
+    Phase machine: for any performUpkeep call the pair (phase before, phase after) is one of Idle->Idle,
+    Idle->StateCommitment, StateCommitment->StateCommitment, StateCommitment->SellingLeg, SellingLeg->SellingLeg,
+    SellingLeg->BuyingLeg, BuyingLeg->BuyingLeg, BuyingLeg->ProcessVaultOperations,
+    ProcessVaultOperations->ProcessVaultOperations, ProcessVaultOperations->Idle. No phase is skipped and none is
+    re-entered out of order.
+  spec_ref: "docs/LiquidityOrchestrator.md"
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5", minibatch: "1..2" }
+  assumes: ["external:sp1-verifier-sound"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorPhases.test.ts", "test/orchestrator/Orchestrators.test.ts"]
+
+- id: protocol/LO-07
+  statement: >-
+    currentPhase is written only by performUpkeep: for every other external function of the LO and every caller,
+    currentPhase is unchanged by the call.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorPhases.test.ts"]
+
+- id: protocol/LO-08
+  statement: >-
+    In Idle with block.timestamp <= next update time performUpkeep changes no state; in Idle when due but with no
+    registered vault it changes only the next update time (to now + epochDuration) and the phase stays Idle;
+    checkUpkeep() in Idle is exactly "block.timestamp > next update time", i.e. it signals that upkeep is due, not that
+    an epoch will start (with an empty registry the due call only reschedules); outside Idle it is true.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/orchestrator/Orchestrators.test.ts"]
+
+# Tracked in #309
+- id: protocol/LO-09
+  statement: >-
+    While the phase is not Idle, depositLiquidity, withdrawLiquidity, updateEpochDuration, updateExecutionMinibatchSize,
+    updateMinibatchSize, updateCommitmentMinibatchSize and setTargetBufferRatio revert. setSlippageTolerance is
+    deliberately not in this list (decision on #309).
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "4 non-idle" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorPhases.test.ts"]
+
+- id: protocol/LO-10
+  statement: >-
+    epochCounter is monotone and increases by exactly 1 on the ProcessVaultOperations->Idle transition and by 0 in every
+    other call.
+  spec_ref: null
+  kind: arithmetic
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorEpochEnd.test.ts"]
+
+- id: protocol/LO-11
+  statement: >-
+    Commitment cursor: during StateCommitment, each performUpkeep folds exactly the vault leaves [cursor,
+    min(cursor+commitmentMinibatchSize, N)) in order, sets cursor to the upper bound, never exceeds N, and seals the
+    commitment (moving to SellingLeg) exactly when cursor reaches N. No leaf is folded twice or skipped.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2, minibatch: "1..2" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
+
+# Tracked in #308
+- id: protocol/LO-12
+  statement: >-
+    Leg cursor: in SellingLeg/BuyingLeg, (currentMinibatchIndex, completedInCurrentMinibatch) never points past the end
+    of the leg arrays and advances monotonically (lexicographically) until the leg finishes, when both reset to 0; a
+    token with amount 0 or equal to the underlying is skipped without an adapter call. The resume cursor skips the
+    already-executed prefix without re-checking it; the contract does not verify that the re-proved arrays keep that
+    prefix (decision on #308: document, no on-chain check), which is exactly what the assumption provides.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 3, leg_len: 3, minibatch: "1..2" }
+  assumes: ["external:sp1-guest-leg-order-stable"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests:
+    [
+      "test/LegResumeCursor.test.ts",
+      "test/LiquidityOrchestratorSlippage.test.ts",
+      "test/orchestrator/Orchestrators.test.ts",
+    ]
+
+- id: protocol/LO-13
+  statement: >-
+    ProcessVaultOperations windows: calls process vault windows [k*s,(k+1)*s) for k = 0,1,2,... with s = minibatchSize,
+    each vault exactly once and in epoch order, using the i-th committed VaultState for the i-th vault; the phase leaves
+    ProcessVaultOperations exactly after the window that contains the last vault.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 3, minibatch: "1..2" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorPhases.test.ts", "test/BatchLimitConsistency.test.ts"]
+
+- id: protocol/LO-14
+  statement: >-
+    Failure isolation: if an adapter call inside _executeSell/_executeBuy reverts (or the slippage check fails), the
+    self-call frame reverts entirely: no approval, epoch delta or event of that frame survives; the token is appended to
+    the failed list exactly once; the leg cursor and phase are unchanged; the epoch commitment is re- derived from the
+    new protocol state with the cached asset and vault hashes.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
+
+- id: protocol/LO-15
+  statement: >-
+    Approvals: after any performUpkeep, allowance(LO, adapter) is 0 for the underlying and for every leg token, for
+    every adapter, including adapters that revert, return early or consume less than approved.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
+
+- id: protocol/LO-16
+  statement: >-
+    Reentrancy: while an adapter, price adapter or vault callback is executing inside performUpkeep, any call back into
+    LO, vaults or config that would mutate protocol state either reverts (nonReentrant, phase or ACL gating) or leaves
+    the properties LO-06..LO-18 unaffected.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  assumes: ["protocol/LO-05", "protocol/VLT-09"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/reentrancy/CeiHardeningRegression.test.ts"]
+
+- id: protocol/LO-17
+  statement: >-
+    bufferAmount and pendingProtocolFees change only through (a) depositLiquidity (+amount, Idle), (b) withdrawLiquidity
+    (-amount <= bufferAmount, owner, Idle), (c) claimProtocolFees (-amount <= pendingProtocolFees, owner), and (d) the
+    single BuyingLeg->ProcessVaultOperations settlement, applied exactly once per epoch.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2, phase: "all 5" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts"]
+
+- id: protocol/LO-18
+  statement: >-
+    Epoch completion: on ProcessVaultOperations->Idle the failed-token list is cleared (after being passed to
+    completeAssetsRemoval), the next update time is block.timestamp + epochDuration, and cursors are 0; an epoch is
+    never left with a non-Idle phase and an empty vaultsEpoch.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorEpochEnd.test.ts"]
+
+- id: protocol/LO-19
+  statement: >-
+    Liveness (commitment): from StateCommitment with the LO unpaused, repeated performUpkeep calls reach SellingLeg
+    after at most ceil(N / commitmentMinibatchSize) calls, for any vault state.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 4, minibatch: "1..2" }
+  assumes: ["external:automation-registry-live"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
+
+- id: protocol/LO-20
+  statement: >-
+    Liveness (vault operations): from ProcessVaultOperations with the LO unpaused and a committed state, repeated
+    performUpkeep calls return to Idle after at most ceil(N / minibatchSize) calls, whatever the recipients' ERC-20 or
+    access-control behaviour.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 4, minibatch: "1..2" }
+  assumes: ["external:automation-registry-live", "external:sp1-verifier-sound", "protocol/VLT-14", "protocol/VLT-17"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: []
+
+# Tracked in #308
+- id: protocol/LO-21
+  statement: >-
+    Liveness (legs): a failed leg entry cannot block the epoch indefinitely: each performUpkeep in a leg either advances
+    the cursor or appends one distinct token to the failed list, so a leg of length L finishes within L + |failed|
+    calls. Depends on the same unchecked-prefix assumption as LO-12 (#308).
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 4, leg_len: 3 }
+  assumes: ["external:sp1-guest-skips-failed-tokens", "external:automation-registry-live"]
+  guarantees: true
+  status: todo
+  test: null
+  existing_tests: ["test/LegResumeCursor.test.ts"]
+
+# Tracked in #309
+- id: protocol/LO-22
+  statement: >-
+    Slippage envelope: a sell is accepted only if executed >= floor(est * (BPS - tol) / BPS); a buy approval to the
+    adapter never exceeds floor(est * (BPS + tol) / BPS); slippageTolerance <= 10_000 always. slippageTolerance is read
+    live when each entry executes and may be changed by the owner in any phase (decision on #309: intended); entries
+    already executed or already failed are unaffected.
+  spec_ref: null
+  kind: arithmetic
+  method: fuzz
+  bounds: { tolerance_bps: "0..10000" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/LiquidityOrchestratorSlippage.test.ts"]
+
+- id: protocol/CUS-01
+  statement: >-
+    Underlying solvency at rest: in Idle and in StateCommitment, with S_U := underlying.balanceOf(LO) - (sum over
+    registered vaults of portfolio[underlying] + sum over decommissioned vaults of totalAssets + bufferAmount +
+    pendingProtocolFees + sum over registered and decommissioned vaults of (pendingVaultFees + pendingDeposit(all))),
+    S_U >= 0. No tolerance parameter is needed: anyone can donate underlying to the LO, which only increases S_U, so the
+    protocol-side statement is an inequality and the exact equality S_U == declared surplus is the operational check.
+    Vault-side escrow (totalPendingUnderlyingClaims) is held by the vaults and excluded. Transparent vaults only;
+    encrypted portfolios are ciphertext and are covered through the guest assumption. The same decomposition is checked
+    off-chain by the LO balance monitor.
+  spec_ref: "docs/LiquidityOrchestrator.md"
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2, queue_len: 2, vault_kinds: "transparent" }
+  assumes: ["external:erc20-standard", "external:sp1-guest-buffer-accounting", "external:sp1-verifier-sound"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests:
+    [
+      "test/LiquidityOrchestratorBufferAccrual.test.ts",
+      "test/Accounting.test.ts",
+      "test/EpochStateCommitmentBinding.test.ts",
+    ]
+
+- id: protocol/CUS-02
+  statement: >-
+    Outflow whitelist: underlying leaves the LO only via withdrawLiquidity / claimProtocolFees (owner),
+    returnDepositFunds / transferVaultFees / transferRedemptionFunds (registered or decommissioned vault), withdraw
+    (decommissioned vault), or an execution adapter during a leg within the approved amount; any other external function
+    and any other caller leave the LO's underlying and leg-token balances non-decreasing.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: ["external:erc20-standard", "protocol/LO-05"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/reentrancy/CeiHardeningRegression.test.ts", "test/LiquidityOrchestratorCallbacks.test.ts"]
+
+- id: protocol/CUS-03
+  statement: >-
+    Entrypoint arithmetic: depositLiquidity(a) adds exactly a to bufferAmount and to the LO balance;
+    withdrawLiquidity(a) requires a <= bufferAmount and subtracts exactly a; claimProtocolFees(a) requires a <=
+    pendingProtocolFees and subtracts exactly a; amount 0 reverts.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: ["external:erc20-standard"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts"]
+
+- id: protocol/CUS-04
+  statement: >-
+    Per-vault isolation: the LO checks only registry membership when a vault pulls funds, so one vault can only take
+    what the composition of VLT-13 (deposit cancels), FEE-06 (vault fee claims) and VLT-14 (redemption payouts) allows
+    for its own accounts; no cross-vault transfer path exists.
+  spec_ref: null
+  kind: structural
+  method: structural
+  bounds: {}
+  assumes: ["protocol/VLT-13", "protocol/FEE-06", "protocol/VLT-14", "external:vault-beacon-upgrade-governed"]
+  guarantees: true
+  status: todo
+  test: null
+  existing_tests: []
+
+- id: protocol/CUS-05
+  statement: >-
+    Surplus conservation per entrypoint: in Idle and StateCommitment, every protocol entrypoint of the LO, the vaults
+    and the config (depositLiquidity, withdrawLiquidity, claimProtocolFees, requestDeposit, cancelDepositRequest,
+    claimVaultFees, performUpkeep steps up to the seal, and the rest) leaves S_U (see protocol/CUS-01) unchanged; only a
+    direct token transfer into the LO changes it. Together with CUS-01 this makes the declared-surplus equality
+    meaningful.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, queue_len: 2 }
+  assumes: ["external:erc20-standard"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts", "test/reentrancy/CeiHardeningRegression.test.ts"]
+
+- id: protocol/CUS-06
+  statement: >-
+    Surplus conservation across an epoch: a complete epoch (Idle to Idle) leaves S_U unchanged, so equality with the
+    declared surplus holds again at the next Idle, with tolerance 0. Rounding must not leak dust into or out of S_U.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 8, queue_len: 2, minibatch: "1" }
+  assumes:
+    [
+      "external:erc20-standard",
+      "external:sp1-guest-buffer-accounting",
+      "external:sp1-guest-commitment-honest",
+      "external:sp1-verifier-sound",
+    ]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts", "test/orchestrator/Orchestrators.test.ts"]
+
+- id: protocol/CUS-07
+  statement: >-
+    Leg-token solvency and conservation: in Idle and StateCommitment, for every whitelisted non-underlying asset t, S_t
+    := balanceOf(LO, t) - (sum over registered vaults of portfolio[t]) satisfies S_t >= 0 and is unchanged by every
+    protocol entrypoint; the exact equality S_t == declared surplus is the operational check.
+  spec_ref: null
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2, vault_kinds: "transparent" }
+  assumes:
+    [
+      "external:sp1-guest-commitment-honest",
+      "external:sp1-verifier-sound",
+      "external:execution-adapter-reports-honestly",
+    ]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
+
+- id: protocol/VLT-01
+  statement: >-
+    Share conversions round in the vault's favour: deposit settlement mints floor(a * (S + 10^offset) / (T + 1)) shares
+    and redemption settlement pays floor(s * (T + 1) / (S + 10^offset)) assets, with T the point-in-time total assets
+    and S the supply snapshot.
+  spec_ref: "docs/vaults/OrionVault.md"
+  kind: arithmetic
+  method: fuzz
+  bounds: { decimals: "6..18" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/Accounting.test.ts", "test/OrionVaultExchangeRate.test.ts"]
+
+- id: protocol/VLT-02
+  statement: >-
+    No round-trip gain: for any a, T, S, assets(shares(a)) <= a and shares(assets(s)) <= s, using the same T and S for
+    both legs.
+  spec_ref: null
+  kind: arithmetic
+  method: fuzz
+  bounds: { decimals: "6..18" }
+  assumes: ["protocol/VLT-01"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionVaultExchangeRate.test.ts"]
+
+- id: protocol/VLT-03
+  statement: >-
+    Batch price uniformity: every request settled in one fulfillDeposit / fulfillRedeem call is priced with the same
+    totalAssets argument and the supply read before the first mint/burn of that call.
+  spec_ref: null
+  kind: arithmetic
+  method: fuzz
+  bounds: { queue_len: 4, decimals: "6..18" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/Accounting.test.ts"]
+
+- id: protocol/VLT-04
+  statement: >-
+    Deposit queue conservation: requestDeposit(a) (beneficiary msg.sender) and requestDepositFor(u, a) increase
+    pendingDepositOf of the beneficiary by exactly a and move exactly a underlying from the payer (msg.sender) to the
+    LO; no other function increases a pending deposit; pendingDeposit(k) equals the sum of the first min(len, k)
+    entries.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, users: 2, queue_len: 2, call_depth: 2 }
+  assumes: ["external:erc20-standard"]
+  guarantees: true
+  status: specified
+  test: "formal/test/Probe.halmos.t.sol::check_VLT_04_requestDeposit_accounting"
+  existing_tests: ["test/TransparentVault.test.ts", "test/MinimumAmountDOS.test.ts"]
+
+- id: protocol/VLT-05
+  statement: >-
+    fulfillDeposit / fulfillRedeem remove exactly the first min(len, maxFulfillBatchSize) requests and leave all others
+    (and their amounts) intact, independent of swap-and-pop ordering.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 1, users: 3, queue_len: 3, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/BatchLimitConsistency.test.ts"]
+
+- id: protocol/VLT-06
+  statement: >-
+    Share escrow: balanceOf(vault) >= sum of pending redeem shares + totalPendingShareClaims, with equality unless
+    shares were donated directly; requestRedeem moves exactly s shares in, cancelRedeemRequest returns exactly s,
+    fulfillRedeem burns exactly the processed shares, claimShares releases exactly the user's claim once.
+  spec_ref: null
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 3 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/RedemptionRecipientBlacklist.test.ts", "test/InvestorAccessControl.test.ts"]
+
+- id: protocol/VLT-07
+  statement: >-
+    Underlying escrow: totalPendingUnderlyingClaims == sum of per-user claims; underlying.balanceOf(vault) >=
+    totalPendingUnderlyingClaims; claimUnderlying pays exactly the caller's claim once and zeroes it.
+  spec_ref: null
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 1, users: 2, call_depth: 3 }
+  assumes: ["external:erc20-standard"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/RedemptionRecipientBlacklist.test.ts"]
+
+- id: protocol/VLT-08
+  statement: >-
+    totalAssets() (the vault's recorded _totalAssets) changes only through updateVaultState (LO-only) and, for a
+    decommissioned vault, by exactly previewRedeem(shares) in the synchronous redeem path.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionConfigVault.test.ts", "test/VaultDecommissioning.test.ts"]
+
+- id: protocol/VLT-09
+  statement: >-
+    Vault role gating: fulfillDeposit, fulfillRedeem, accrueVaultFees and updateVaultState succeed only for the LO;
+    overrideIntentForDecommissioning only for OrionConfig. All other callers revert.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionVaultConfigOrchestratorBranches.test.ts"]
+
+- id: protocol/VLT-10
+  statement: >-
+    updateStrategist, setDepositAccessControl, setHolderAccessControl, setTransferAccessControl, updateFeeModel and
+    claimVaultFees succeed only for the vault manager; submitIntent only for the strategist; all other callers revert.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/TransparentVault.test.ts", "test/InvestorAccessControl.test.ts"]
+
+- id: protocol/VLT-11
+  statement: >-
+    Synchronous ERC-4626 paths are closed: deposit, mint and withdraw always revert; redeem reverts unless the vault is
+    decommissioned.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/TransparentVault.test.ts"]
+
+- id: protocol/VLT-12
+  statement: >-
+    ERC-4626 limits are conservative: maxDeposit and maxMint are 0 when the system is not Idle or the vault is
+    decommissioning/decommissioned; maxRedeem and maxWithdraw are 0 when not Idle, unless decommissioned.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, call_depth: 1, phase: "all 5" }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/OrionVaultConfigOrchestratorBranches.test.ts"]
+
+- id: protocol/VLT-13
+  statement: >-
+    Cancellation bounds: cancelDepositRequest(a) and cancelRedeemRequest(s) succeed only if the caller's own pending
+    amount is >= a (resp. s), only when the system is Idle, return exactly that amount, and never leave a remainder
+    below the configured minimum.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 2 }
+  assumes: ["external:erc20-standard"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/MinimumAmountDOS.test.ts"]
+
+- id: protocol/VLT-14
+  statement: >-
+    Redemption payout isolation: for each request fulfillRedeem moves exactly the computed underlying amount out of the
+    LO, either to the user or, if that transfer fails, to the vault as an escrowed claim; a failing recipient never
+    makes fulfillRedeem revert.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 1 }
+  assumes: ["external:erc20-standard"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/RedemptionRecipientBlacklist.test.ts"]
+
+- id: protocol/VLT-15
+  statement: >-
+    Batch sums: pendingRedeem(k) equals the sum of the first min(len, k) requests; shares burned by fulfillRedeem equal
+    the shares of the processed requests.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/BatchLimitConsistency.test.ts"]
+
+- id: protocol/VLT-16
+  statement: >-
+    Deposit mint-or-escrow: for each processed deposit request, shares are minted either to the user (holder access
+    control allows) or to the vault with an equal pending share claim; the total minted equals the priced amount in both
+    cases.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/InvestorAccessControl.test.ts"]
+
+# Tracked in #306
+- id: protocol/VLT-17
+  statement: >-
+    Settlement liveness w.r.t. access-control contracts: fulfillDeposit does not revert because of the behaviour of the
+    manager-configured holder access-control contract. The holder check (_holderAccessControlAllows, shared by
+    fulfillDeposit, requestDeposit, claimShares and maxDeposit) is a low-level staticcall with a 100_000 gas cap that
+    accepts only a one-word return equal to 1; a revert, gas exhaustion, empty, malformed or oversized return, or
+    missing code counts as "not allowed". In fulfillDeposit the shares are then escrowed as a claim (VLT-16);
+    requestDeposit reverts with ShareHoldNotAllowed and maxDeposit returns 0. Share transfers (_update) still call the
+    holder access control directly. fulfillRedeem does not call it.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/HolderAccessControlLiveness.test.ts", "test/InvestorAccessControl.test.ts"]
+
+- id: protocol/VLT-18
+  statement: >-
+    Decommissioned redemption bound: the sum of previewRedeem over any set of share holdings whose total is <=
+    totalSupply is <= totalAssets, so synchronous redemptions of a decommissioned vault can never underflow _totalAssets
+    or exceed what the vault holds.
+  spec_ref: null
+  kind: arithmetic
+  method: fuzz
+  bounds: { holders: 4, decimals: "6..18" }
+  assumes: ["protocol/VLT-01"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/VaultDecommissioning.test.ts"]
+
+- id: protocol/VLT-19
+  statement: >-
+    Transparent intent validity: a submitted intent is non-empty, has no duplicate token, contains only whitelisted
+    assets and weights summing to exactly 10**strategistIntentDecimals; otherwise submitIntent reverts.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 1, assets: 2, intent_len: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/TransparentVault.test.ts"]
+
+- id: protocol/FEE-01
+  statement: >-
+    Vault fee cooldown: after updateFeeModel at time t, activeFeeModel() returns the previously active model for every
+    timestamp < t + feeChangeCooldownDuration and the new model from then on; an update during a cooldown replaces the
+    pending model and keeps the model that was active before the first update as the fallback.
+  spec_ref: "docs/vaults/OrionVault.md"
+  kind: rule
+  method: halmos
+  bounds: { vaults: 1, call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/FeeCooldown.test.ts"]
+
+- id: protocol/FEE-02
+  statement: >-
+    Protocol fee cooldown: activeProtocolFees() returns the previously active pair for every timestamp < t +
+    feeChangeCooldownDuration after updateProtocolFees at t, and the new pair afterwards.
+  spec_ref: "docs/OrionConfig.md"
+  kind: rule
+  method: halmos
+  bounds: { call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/FeeCooldown.test.ts"]
+
+# Tracked in #307
+- id: protocol/FEE-03
+  statement: >-
+    Vault performance and management fee rates are each at most 10_000 basis points: vault creation and updateFeeModel
+    revert with InvalidArguments above it (#307). Models set before this check are not rewritten.
+  spec_ref: null
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 1, call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/VaultFeeRatesCap.test.ts", "test/FeeCooldown.test.ts"]
+
+- id: protocol/FEE-04
+  statement: >-
+    Protocol fee maxima: nettingFeeCoefficient <= 1_000 and rsFeeCoefficient <= 2_000 bps, for both the stored and the
+    previously active values, after any call sequence (including the values still scheduled).
+  spec_ref: "docs/OrionConfig.md"
+  kind: invariant
+  method: halmos
+  bounds: { call_depth: 3 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/FeeCooldown.test.ts", "test/OrionConfigVault.test.ts"]
+
+- id: protocol/FEE-05
+  statement: >-
+    High-water mark monotonicity: feeModel.highWaterMark and oldFeeModel.highWaterMark never decrease; they are raised
+    to the current share price by updateVaultState and are not reset by updateFeeModel.
+  spec_ref: null
+  kind: invariant
+  method: halmos
+  bounds: { vaults: 1, call_depth: 3 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/Accounting.test.ts", "test/FeeCooldown.test.ts"]
+
+- id: protocol/FEE-06
+  statement: >-
+    Vault fee accounting: accrueVaultFees(m, p) increases pendingVaultFees by exactly m + p; claimVaultFees(a) requires
+    a <= pendingVaultFees, decreases it by exactly a and makes the LO pay exactly a to manager(); the manager cannot
+    claim more than accrued.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, call_depth: 2 }
+  assumes: ["external:erc20-standard", "external:sp1-guest-commitment-honest"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/Accounting.test.ts", "test/LiquidityOrchestratorBufferAccrual.test.ts"]
+
+- id: protocol/FEE-07
+  statement: >-
+    Protocol fee accounting: pendingProtocolFees grows only by the settlement amount of the single
+    BuyingLeg->ProcessVaultOperations step and shrinks only through claimProtocolFees(a) with a <= pendingProtocolFees.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  assumes: ["protocol/LO-17"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts"]
+
+- id: protocol/COM-01
+  statement: >-
+    Input binding: in SellingLeg, BuyingLeg and ProcessVaultOperations, performUpkeep succeeds only if the decoded
+    publicValues.inputCommitment equals the stored epoch state commitment; otherwise it reverts with CommitmentMismatch
+    and changes no state.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
+
+- id: protocol/COM-02
+  statement: >-
+    Output binding: in the same phases, performUpkeep succeeds only if publicValues.outputCommitment equals
+    keccak256(abi.encode(states)) for the decoded statesBytes, so the executed orders and vault states are exactly the
+    committed ones.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, leg_len: 2, vaults_in_payload: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
+
+- id: protocol/COM-03
+  statement: >-
+    Proof check: whenever a state-changing leg or vault-operations step succeeds, verifier.verifyProof was called with
+    the current vKey, the exact publicValues bytes and the exact proofBytes passed to performUpkeep, and a reverting
+    verifier makes performUpkeep revert.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  assumes: ["external:sp1-verifier-sound"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
+
+- id: protocol/COM-04
+  statement: >-
+    The epoch state commitment is written only (a) when the last vault leaf is folded (seal) and (b) when a leg failure
+    re-derives it; it is unchanged by every other call during the epoch.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  assumes: []
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
+
+# Tracked in #309
+- id: protocol/COM-05
+  statement: >-
+    Commitment structure: commitment = keccak(protocolStateHash, assetsHash, vaultsHash), where vaultsHash is the
+    ordered left fold over vaultsEpoch of keccak(prev, vaultLeaf), assetsHash the ordered fold over whitelisted assets
+    of keccak(prev, keccak(asset, price)), and protocolStateHash covers the fee coefficients, batch and buffer
+    parameters, decimals, whitelist, failed tokens, buffers and the LO underlying balance. Checked against the
+    independent TypeScript encoder. slippageTolerance is deliberately not part of protocolStateHash (decision on #309).
+  spec_ref: null
+  kind: structural
+  method: fuzz
+  bounds: { vaults: 2, assets: 2, queue_len: 2 }
+  assumes: ["external:sp1-guest-commitment-honest"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests:
+    [
+      "test/SlippageToleranceMidEpoch.test.ts",
+      "test/EpochStateCommitmentBinding.test.ts",
+      "test/helpers/protocolStateHash.ts",
+    ]
+
+# Tracked in #309
+- id: protocol/COM-06
+  statement: >-
+    Epoch snapshots are frozen: from StateCommitment start until the epoch ends, vaultsEpoch, the epoch prices, the
+    active protocol fee coefficients and the vault fee models cannot be changed by any call other than performUpkeep.
+    slippageTolerance is deliberately not an epoch snapshot: it is read live at execution time (decision on #309).
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "4 non-idle" }
+  assumes: ["protocol/CFG-04", "protocol/LO-09"]
+  guarantees: true
+  status: specified
+  test: null
+  existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/EpochStateCommitmentBinding.test.ts"]

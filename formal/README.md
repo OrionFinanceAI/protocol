@@ -3,8 +3,8 @@
 Bounded symbolic execution of the core contracts with [Halmos](https://github.com/a16z/halmos). Hardhat stays the
 primary toolchain; this directory adds a Foundry-compatible build next to it. Tracking issue: #295 (spike: #297).
 
-> Status: **feasibility spike only**. The `check_` tests here prove nothing about the protocol beyond two trivial
-> access-control rules; the real catalogue lives in #296 and `formal/properties.yml`.
+> Status: the property catalogue (#296) is in place; **no property beyond two trivial access-control rules has a proof yet**.
+> The `check_` tests here are the feasibility spike (#297 onwards turns catalogue rows into proofs).
 
 ## Layout
 
@@ -13,7 +13,9 @@ primary toolchain; this directory adds a Foundry-compatible build next to it. Tr
 | `foundry.toml` (root)   | Mirrors `hardhat.config.ts`: solc 0.8.34, optimizer 10 runs, viaIR, cancun  |
 | `halmos.toml` (root)    | Halmos defaults (`check_` prefix, loop bound 3, build dir `formal/out`)     |
 | `formal/test/`          | Halmos tests (`*.halmos.t.sol`) and the shared harness `FormalBase.sol`     |
-| `formal/properties.yml` | Property catalogue (`protocol/<AREA>-<NN>`, public IDs and `external:` only) |
+| `formal/properties.yml` | Property catalogue, source of truth (`protocol/<AREA>-<NN>`, public IDs and `external:` only) |
+| `formal/PROPERTIES.md`  | Generated readable table of the catalogue (do not edit)                     |
+| `formal/scripts/properties.py` | `check` validates the catalogue, `render` regenerates `PROPERTIES.md`  |
 | `formal/requirements.txt` | Pinned halmos (0.3.3) and its dependencies; forge pin (1.5.1) in comments |
 
 Ignored: `formal/out`, `formal/cache`, `formal/.venv`. Hardhat does not see `formal/` (it compiles `contracts/` and runs
@@ -102,3 +104,19 @@ the bound in `properties.yml` (`bounds:`).
   a symbolic non-owner caller, plus a control showing the owner succeeds (so the rule is not vacuous).
 - `Probe.halmos.t.sol`: `check_LO_01_*` (`pause` access control) and two probes (symbolic `requestDeposit`; symbolic-time
   `performUpkeep` start and first commitment minibatch). The probes are feasibility evidence, not catalogue entries.
+
+## Property catalogue
+
+`formal/properties.yml` lists what must always be true, one row per property, with the method (`halmos`, `fuzz`,
+`structural`), the `bounds` it is checked at, its assumptions (public IDs or `external:` names only) and its status.
+Method policy: control flow, access control, state machine and accounting conservation go to Halmos; anything through
+`Math.mulDiv` with symbolic operands goes to fuzz/differential tests. Workflow when adding or changing a row:
+
+```bash
+formal/.venv/bin/python -I formal/scripts/properties.py check     # schema, ID and assumption references, test names
+formal/.venv/bin/python -I formal/scripts/properties.py render    # refresh formal/PROPERTIES.md
+```
+
+Status vocabulary: `todo` (statement incomplete or blocked on a spec decision), `specified` (precise, no proof yet),
+`proven` (within the recorded bounds), `violated`, `out-of-scope`. `existing_tests` is a repo-local extension to the
+cross-repo schema that lists the Hardhat tests already exercising a property.

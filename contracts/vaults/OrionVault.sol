@@ -188,6 +188,7 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
 
         // Validate input
         if (feeType_ > uint8(FeeType.HURDLE_HWM)) revert ErrorsLib.InvalidArguments();
+        _requireValidFeeRates(performanceFee_, managementFee_);
 
         feeModel.feeType = FeeType(feeType_);
         feeModel.performanceFee = performanceFee_;
@@ -488,8 +489,20 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
     }
 
     function _holderAccessControlAllows(address account) internal view returns (bool) {
-        return
-            holderAccessControl == address(0) || IOrionHolderAccessControl(holderAccessControl).canHoldShares(account);
+        if (holderAccessControl == address(0)) return true;
+        bytes memory callData = abi.encodeCall(IOrionHolderAccessControl.canHoldShares, (account));
+        address target = holderAccessControl;
+        bool success;
+        uint256 size;
+        uint256 answer;
+        // Copy at most one word of return data, so an oversized answer cannot cost the caller memory-expansion gas.
+        // solhint-disable-next-line no-inline-assembly
+        assembly ("memory-safe") {
+            success := staticcall(100000, target, add(callData, 0x20), mload(callData), 0x00, 0x20)
+            size := returndatasize()
+            answer := mload(0x00)
+        }
+        return success && size == 32 && answer == 1;
     }
 
     function _canRequestDeposit(address account) internal view returns (bool) {
@@ -550,13 +563,14 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
     /// @param performanceFee The performance fee
     /// @param managementFee The management fee
     /// @dev Only vault manager can update fee model parameters
-    ///      Performance and management fees are capped by protocol limits
+    ///      Performance and management fee rates are each capped at 10_000 basis points (100%)
     ///      New fees take effect after cooldown period to protect depositors
     function updateFeeModel(uint8 feeType, uint16 performanceFee, uint16 managementFee) external onlyManager {
         if (!config.isSystemIdle()) revert ErrorsLib.SystemNotIdle();
 
         // Validate input
         if (feeType > uint8(FeeType.HURDLE_HWM)) revert ErrorsLib.InvalidArguments();
+        _requireValidFeeRates(performanceFee, managementFee);
 
         // Store old fee model for cooldown period
         oldFeeModel = activeFeeModel();
@@ -570,6 +584,15 @@ abstract contract OrionVault is Initializable, ERC4626Upgradeable, ReentrancyGua
         newFeeRatesTimestamp = block.timestamp + config.feeChangeCooldownDuration();
 
         emit EventsLib.VaultFeeChangeScheduled(feeType, performanceFee, managementFee, newFeeRatesTimestamp);
+    }
+
+    /// @notice Revert if a fee rate is above 100%
+    /// @param performanceFee The performance fee in basis points
+    /// @param managementFee The management fee in basis points
+    function _requireValidFeeRates(uint16 performanceFee, uint16 managementFee) private pure {
+        if (performanceFee > BASIS_POINTS_FACTOR || managementFee > BASIS_POINTS_FACTOR) {
+            revert ErrorsLib.InvalidArguments();
+        }
     }
 
     /// @inheritdoc IOrionVault

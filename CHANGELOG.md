@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.9.1] - 2026-12-22
+
+### Fixed
+
+- `OrionVault`: the holder access-control check (`_holderAccessControlAllows`, used by `fulfillDeposit`,
+  `requestDeposit`, `claimShares` and `maxDeposit`) is now a gas-capped (100,000) low-level `staticcall` that reads at
+  most one word. A reverting, gas-burning, empty, malformed or oversized answer, or missing code, counts as "not
+  allowed". During settlement the shares are then escrowed as a share claim instead of blocking
+  `ProcessVaultOperations`. Share transfers still call the holder access control directly.
+- `OrionVault`: vault creation and `updateFeeModel` reject performance and management fee rates above 10,000 bps.
+
 ## [2.9.0] - 2026-11-21
 
 ### Changed

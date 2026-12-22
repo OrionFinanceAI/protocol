@@ -31,3 +31,4 @@ LICENSE.*
 # formal verification outputs
 formal/out
 formal/cache
+formal/PROPERTIES.md
