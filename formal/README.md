@@ -301,6 +301,38 @@ proxy, so every proof that calls arbitrary selectors excludes it; its gate is UP
 - Run time: most under 2 minutes; `check_CFG_02_unprivilegedCallerChangesNothing` 5.5 min, `check_CFG_07_registryConsistency`
   5.7 min, `check_CFG_08_underlyingStaysWhitelisted` 6 min.
 
+### Proofs: epoch state commitment and public values (#300)
+
+File: `test/Com.halmos.t.sol`; the encoding is specified in [`COMMITMENT.md`](COMMITMENT.md). The verifier is replaced by a
+stand-in with a reject mode and a strict mode (`FormalVerifier`); `external:sp1-verifier-sound` is the assumption that the real
+one accepts only valid proofs for the vkey. Bounds: 2 vaults, 3 assets, one call, the three execution phases for the input and
+output checks.
+
+- **COM-01 (input binding, replay)**: `check_COM_01_inputBinding` (success iff the input commitment equals the stored one;
+  otherwise `CommitmentMismatch` and no state change). `check_COM_01_replayAcrossEpochs` runs the public values of one epoch
+  against the next: accepted iff the two stored commitments are equal. The solver cannot show that two different states
+  hash differently; that is the keccak assumption, handled in COM-05.
+- **COM-02 (output binding)**: success iff the output commitment equals `keccak256(abi.encode(states))`.
+- **COM-03 (proof check)**: the verifier is called with the current vkey and the exact public values and proof bytes, and a
+  rejecting verifier makes `performUpkeep` revert.
+- **COM-04 (writes)**: the commitment is written by the seal and by the leg-failure re-derivation and by nothing else
+  (`check_COM_04_otherCallsKeepCommitment`: any LO selector other than `performUpkeep` and `upgradeToAndCall`, 657 paths, 66 s).
+- **COM-05 (structure and binding)**: `check_COM_05_commitmentStructure` shows the stored commitment is the specified function of
+  the getters with symbolic target ratio, risk-free rate, batch size, buffer, donation, queued deposit and a queued
+  decommissioning asset. The four injectivity checks (13-field leaf, 2-word nodes and top-level triple, asset leaf, protocol
+  state with 0 or 1 element per array and symbolic lengths) show equal encodings imply equal fields, so any change to a
+  committed input changes the commitment up to keccak256 collisions (`external:keccak256-collision-resistant`). The protocol
+  state lemma is bounded to arrays of at most one element; longer arrays follow the same length-prefixed layout (spec section 6).
+- **COM-06 (snapshots, slippage)**: `check_COM_06_otherCallsKeepSnapshot` (vaults list, fee coefficients, vault fee models, epoch
+  prices; 526 paths, 87 s) and `check_COM_06_slippageOutsideCommitment` (changing `slippageTolerance` does not change the stored
+  commitment, #309).
+- **Observations, not violations:** the commitment has no epoch counter, so replay across epochs is rejected only because the
+  committed state differs; there are no domain-separation tags (separation is by position and length); the same public values
+  are intentionally valid across the three execution phases of one epoch and a leg failure re-derives the commitment.
+- Mutations caught: input check removed, output check removed, `verifyProof` call removed, assets hash dropped from the
+  commitment, `bufferAmount` dropped from the protocol state, leg failure not re-deriving, slippage added to the protocol state,
+  leaf without high-water mark, another call rewriting the commitment, another call moving a snapshot, seal not writing.
+
 ### Finding and fix: protocol/LO-23 (#311)
 
 A sell inside the slippage tolerance that delivers less than its estimate is accepted. At the BuyingLeg to

@@ -29,6 +29,7 @@
 #   openzeppelin-math-muldiv-correct  OpenZeppelin Math.mulDiv returns floor(x * y / d) (or reverts on d == 0 or a result above 2^256 - 1)
 #   erc20-standard                  underlying token: no fee-on-transfer, no rebasing, no transfer hooks, honest balanceOf
 #   price-adapter-available         price adapters return a non-reverting price when queried at epoch start
+#   keccak256-collision-resistant   keccak256 is collision resistant: equal hashes imply equal preimages
 #   sp1-verifier-sound              verifyProof accepts only proofs of the committed program with the given public values
 #   sp1-guest-commitment-honest     the proven program computes outputs exactly as specified from the committed inputs
 #   sp1-guest-buffer-accounting     proven bufferVariation / fees conserve underlying across the epoch
@@ -1425,11 +1426,14 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds:
+    { vaults: 2, assets: 3, call_depth: 1, phases: "SellingLeg, BuyingLeg, ProcessVaultOperations", epochs: 2 (replay) }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Com.halmos.t.sol::check_COM_01_inputBinding"
+    - "formal/test/Com.halmos.t.sol::check_COM_01_replayAcrossEpochs"
   existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
 
 - id: protocol/COM-02
@@ -1440,11 +1444,19 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, leg_len: 2, vaults_in_payload: 2 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      call_depth: 1,
+      phases: "SellingLeg, BuyingLeg, ProcessVaultOperations",
+      payload: "2 vault states, symbolic amounts",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Com.halmos.t.sol::check_COM_02_outputBinding"
   existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
 
 - id: protocol/COM-03
@@ -1455,11 +1467,19 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      call_depth: 1,
+      phases: "SellingLeg, BuyingLeg, ProcessVaultOperations",
+      verifier: "reject or strict stand-in",
+    }
   assumes: ["external:sp1-verifier-sound"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Com.halmos.t.sol::check_COM_03_proofCheck"
   existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
 
 - id: protocol/COM-04
@@ -1469,11 +1489,22 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      call_depth: 1,
+      phases: "all non-idle",
+      calls: "any LO selector except performUpkeep and upgradeToAndCall, any caller but address(0)",
+      leg_failure: "one failing price adapter",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Com.halmos.t.sol::check_COM_04_performUpkeepWrites"
+    - "formal/test/Com.halmos.t.sol::check_COM_04_legFailureRederives"
+    - "formal/test/Com.halmos.t.sol::check_COM_04_otherCallsKeepCommitment"
   existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
 
 # Tracked in #309
@@ -1482,16 +1513,21 @@
     Commitment structure: commitment = keccak(protocolStateHash, assetsHash, vaultsHash), where vaultsHash is the
     ordered left fold over vaultsEpoch of keccak(prev, vaultLeaf), assetsHash the ordered fold over whitelisted assets
     of keccak(prev, keccak(asset, price)), and protocolStateHash covers the fee coefficients, batch and buffer
-    parameters, decimals, whitelist, failed tokens, buffers and the LO underlying balance. Checked against the
-    independent TypeScript encoder. slippageTolerance is deliberately not part of protocolStateHash (decision on #309).
+    parameters, decimals, whitelist, failed tokens, buffers and the LO underlying balance. Specified in
+    formal/COMMITMENT.md. slippageTolerance is deliberately not part of protocolStateHash (decision on #309).
   spec_ref: null
   kind: structural
-  method: fuzz
-  bounds: { vaults: 2, assets: 2, queue_len: 2 }
-  assumes: ["external:sp1-guest-commitment-honest"]
+  method: halmos
+  bounds: { vaults: 2, assets: 3, arrays_in_injectivity: "0..1 elements each", leaf_fields: 13, queue_len: 1 }
+  assumes: ["external:sp1-guest-commitment-honest", "external:keccak256-collision-resistant"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Com.halmos.t.sol::check_COM_05_commitmentStructure"
+    - "formal/test/Com.halmos.t.sol::check_COM_05_leafInjective"
+    - "formal/test/Com.halmos.t.sol::check_COM_05_foldsInjective"
+    - "formal/test/Com.halmos.t.sol::check_COM_05_assetLeafInjective"
+    - "formal/test/Com.halmos.t.sol::check_COM_05_protocolStateInjective"
   existing_tests:
     [
       "test/SlippageToleranceMidEpoch.test.ts",
@@ -1508,9 +1544,18 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "4 non-idle" }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      call_depth: 1,
+      phases: "4 non-idle",
+      calls: "any LO selector except performUpkeep and upgradeToAndCall, any caller but address(0)",
+    }
   assumes: ["protocol/CFG-04", "protocol/LO-09"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Com.halmos.t.sol::check_COM_06_otherCallsKeepSnapshot"
+    - "formal/test/Com.halmos.t.sol::check_COM_06_slippageOutsideCommitment"
   existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/EpochStateCommitmentBinding.test.ts"]
