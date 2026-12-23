@@ -128,9 +128,11 @@ Let `E` be the encoding above.
 
 ## 7. Properties of the encoding to be aware of
 
-- There are no domain-separation tags. Values of different kinds are separated by position and by preimage length, with
-  one exception: an asset leaf `abi.encode(address, uint256)` and a fold node `abi.encode(bytes32, bytes32)` both have
-  64-byte preimages. They never occur at the same position of the same structure.
+- There are no domain-separation tags, and none are required: domain separation was removed from the scope of #300 by
+  decision of the issue owner. Values of different kinds are separated by position and by preimage length, with one
+  exception: an asset leaf `abi.encode(address, uint256)` and a fold node `abi.encode(bytes32, bytes32)` both have
+  64-byte preimages. They never occur at the same position of the same structure. What is proven is injectivity of each
+  encoding (COM-05), up to keccak256 collisions.
 - The commitment has no epoch counter or nonce. Two epochs with an identical committed state have the same commitment,
   and an identical payload is accepted for both. This is benign because the guest is deterministic in the committed
   state. Replay of old public values with a different committed state is rejected (COM-01).

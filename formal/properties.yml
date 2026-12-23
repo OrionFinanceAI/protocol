@@ -133,6 +133,7 @@
   status: proven
   test:
     - "formal/test/Cfg.halmos.t.sol::check_CFG_05_wiringOnce"
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_05_wiringOwnerOnly"
     - "formal/test/Cfg.halmos.t.sol::check_CFG_05_deployedWiringImmutable"
   existing_tests: ["test/OrionConfigVault.test.ts"]
 

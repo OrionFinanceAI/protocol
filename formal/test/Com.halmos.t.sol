@@ -197,8 +197,10 @@ contract ComHalmosTest is LoBase {
         bytes memory sentPv = tamper == 2 ? bytes.concat(pv, new bytes(32)) : pv;
         bytes memory sentProof = tamper == 1 ? bytes(hex"c0ffef") : proof;
         if (tamper == 3) {
+            bytes32 newKey = bytes32(uint256(lo.vKey()) + 1);
             hevm.prank(OWNER);
-            lo.updateVKey(bytes32(uint256(lo.vKey()) + 1));
+            (bool updated, ) = address(lo).call(abi.encodeCall(lo.updateVKey, (newKey)));
+            assert(updated);
         }
         bytes32 before = _fp();
         (bool ok, ) = _raw(sentPv, sentProof, sb);

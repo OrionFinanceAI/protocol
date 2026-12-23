@@ -28,12 +28,15 @@ contract CfgHalmosTest is LoBase {
         );
     }
 
-    function _wire(OrionConfig c, uint8 which, address a) internal returns (bool ok, bytes memory ret) {
-        bytes memory data;
+    function _wireData(uint8 which, address a) internal pure returns (bytes memory data) {
         if (which == 0) data = abi.encodeCall(OrionConfig.setLiquidityOrchestrator, (a));
         else if (which == 1) data = abi.encodeCall(OrionConfig.setVaultFactory, (a));
         else if (which == 2) data = abi.encodeCall(OrionConfig.setEncryptedVaultFactory, (a));
         else data = abi.encodeCall(OrionConfig.setPriceAdapterRegistry, (a));
+    }
+
+    function _wire(OrionConfig c, uint8 which, address a) internal returns (bool ok, bytes memory ret) {
+        bytes memory data = _wireData(which, a);
         hevm.prank(OWNER);
         (ok, ret) = address(c).call(data);
     }
@@ -79,6 +82,23 @@ contract CfgHalmosTest is LoBase {
                     : (b == address(0) ? ErrorsLib.ZeroAddress.selector : ErrorsLib.AlreadyRegistered.selector);
             assert(_selector(r2) == expect2);
         }
+    }
+
+    /// @dev CFG-05, first-call authorisation: on an unwired configuration (Idle) a non-owner call of each wiring setter
+    ///      with a valid non-zero address reverts and wires nothing; the owner's call from the same state succeeds.
+    function check_CFG_05_wiringOwnerOnly(uint8 which, address caller, address a) public {
+        hevm.assume(which < 4 && caller != OWNER && caller != address(0) && a != address(0));
+        OrionConfig c = _bareConfig();
+        if (which != 0) {
+            hevm.prank(OWNER);
+            c.setLiquidityOrchestrator(address(lo));
+        }
+        hevm.prank(caller);
+        (bool ok, ) = address(c).call(_wireData(which, a));
+        assert(!ok);
+        assert(_wired(c, which) == address(0));
+        (ok, ) = _wire(c, which, a);
+        assert(ok && _wired(c, which) == a);
     }
 
     /// @dev CFG-05 on the wired deployment: whatever the caller and the phase, none of the four setters changes
@@ -268,14 +288,15 @@ contract CfgHalmosTest is LoBase {
         assert(!_call(caller, data));
     }
 
-    /// @dev CFG-13: addOrionVault reverts for every caller that is neither registered factory (the cap leaves room for the
-    ///      vault, so the revert is the gate's).
-    function check_CFG_13_addOrionVaultGated(address caller, address vault, bool encrypted) public {
-        hevm.assume(caller != address(factory) && caller != ENC_FACTORY);
+    /// @dev CFG-13: addOrionVault reverts for every caller that is neither registered factory, in every phase (the cap
+    ///      leaves room for the vault, so the revert is the gate's).
+    function check_CFG_13_addOrionVaultGated(uint8 phase, address caller, address vault, bool encrypted) public {
+        hevm.assume(phase < 5 && caller != address(factory) && caller != ENC_FACTORY);
         hevm.assume(vault != address(0) && !config.isOrionVault(vault));
         _allRoles();
         hevm.prank(OWNER);
         config.setMaxOrionVaults(3); // room for one more, so that only the gate can make the call revert
+        _driveTo(phase);
         assert(
             !_call(
                 caller,
@@ -288,14 +309,16 @@ contract CfgHalmosTest is LoBase {
     }
 
     /// @dev CFG-13: completeVaultDecommissioning and completeAssetsRemoval revert for every caller other than the
-    ///      registered orchestrator, with a vault in the decommissioning list and an asset queued for removal.
-    function check_CFG_13_lifecycleCallbacksGated(address caller, bool vaultCall) public {
-        hevm.assume(caller != address(lo));
+    ///      registered orchestrator, in every phase, with a vault in the decommissioning list and an asset queued for
+    ///      removal (both queued in Idle, then the epoch is driven to `phase`).
+    function check_CFG_13_lifecycleCallbacksGated(uint8 phase, address caller, bool vaultCall) public {
+        hevm.assume(phase < 5 && caller != address(lo));
         _allRoles();
         hevm.prank(OWNER);
         config.removeOrionVault(address(vault0));
         hevm.prank(OWNER);
         config.removeWhitelistedAsset(address(assetB));
+        _driveTo(phase);
         bytes memory data =
             vaultCall
                 ? abi.encodeCall(OrionConfig.completeVaultDecommissioning, (address(vault0)))
