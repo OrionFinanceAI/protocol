@@ -48,11 +48,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 2, assets: 3, call_depth: 1, callers: "symbolic, not address(0)" }
   assumes: []
   guarantees: true
-  status: specified
-  test: "formal/test/Smoke.halmos.t.sol::check_CFG_01_setMaxFulfillBatchSize_onlyOwner"
+  status: proven
+  test:
+    - "formal/test/Smoke.halmos.t.sol::check_CFG_01_setMaxFulfillBatchSize_onlyOwner"
+    - "formal/test/Smoke.halmos.t.sol::check_CFG_01_control_ownerSucceeds"
   existing_tests: ["test/OrionConfigVault.test.ts"]
 
 - id: protocol/CFG-02
@@ -65,11 +67,23 @@
   spec_ref: "docs/OrionConfig.md"
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      call_depth: 1,
+      callers: "symbolic, not address(0)",
+      selectors:
+        "the 14 listed entrypoints; plus every selector of OrionConfig except upgradeToAndCall (UPG-02) for the
+        no-change check",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_02_ownerOnlyEntrypoints"
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_02_control_ownerSucceeds"
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_02_unprivilegedCallerChangesNothing"
   existing_tests: ["test/OrionConfigVault.test.ts"]
 
 - id: protocol/CFG-03
@@ -79,11 +93,13 @@
   spec_ref: "docs/OrionConfig.md"
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 2, assets: 3, call_depth: 1, callers: "symbolic, not address(0)" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_03_ownerOrGuardianOnly"
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_03_control_guardianSucceeds"
   existing_tests: ["test/OrionConfigVault.test.ts", "test/MinimumAmountDOS.test.ts"]
 
 - id: protocol/CFG-04
@@ -95,11 +111,12 @@
   spec_ref: "docs/OrionConfig.md"
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, phase: "all 5" }
+  bounds: { vaults: 2, assets: 3, call_depth: 1, phase: "all 5", callers: "symbolic, not address(0)" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_04_idleGate"
   existing_tests: ["test/OrionConfigVault.test.ts", "test/LiquidityOrchestratorPhases.test.ts"]
 
 - id: protocol/CFG-05
@@ -109,11 +126,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, phase: "all 5 for the factory setters" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_05_wiringOnce"
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_05_deployedWiringImmutable"
   existing_tests: ["test/OrionConfigVault.test.ts"]
 
 - id: protocol/CFG-06
@@ -123,11 +142,13 @@
   spec_ref: null
   kind: invariant
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 3 }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, vault_kinds: "transparent and encrypted", max_orion_vaults: "0..5" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/CfgRegistry.halmos.t.sol::check_CFG_06_vaultCap"
+    - "formal/test/CfgRegistry.halmos.t.sol::check_CFG_06_setMaxOrionVaults"
   existing_tests: ["test/MaxOrionVaults.test.ts"]
 
 - id: protocol/CFG-07
@@ -138,11 +159,12 @@
   spec_ref: null
   kind: invariant
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 3 }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, vault_kinds: "transparent and encrypted" }
   assumes: ["external:vault-factories-honest"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/CfgRegistry.halmos.t.sol::check_CFG_07_registryConsistency"
   existing_tests: ["test/VaultDecommissioning.test.ts", "test/ManagerRemoval.test.ts"]
 
 - id: protocol/CFG-08
@@ -152,11 +174,22 @@
   spec_ref: null
   kind: invariant
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 3 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      call_depth: 1,
+      start_states: "5 prepared (Idle, each non-idle phase, asset queued for removal)",
+      calls:
+        "any OrionConfig selector except upgradeToAndCall (UPG-02), from the owner, guardian, factories, LO or a
+        stranger",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_08_removeUnderlyingReverts"
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_08_underlyingStaysWhitelisted"
   existing_tests: ["test/OrionConfigVault.test.ts"]
 
 - id: protocol/CFG-09
@@ -167,11 +200,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, failed_tokens: "0..1" }
   assumes: ["protocol/LO-18"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/CfgRegistry.halmos.t.sol::check_CFG_09_twoStepRemoval"
   existing_tests: ["test/OrionConfigVault.test.ts", "test/LiquidityOrchestratorEpochEnd.test.ts"]
 
 - id: protocol/CFG-10
@@ -181,11 +215,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 3, managers: 2, assets: 3, call_depth: 1 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/CfgRegistry.halmos.t.sol::check_CFG_10_removeManagerAtomic"
   existing_tests: ["test/ManagerRemoval.test.ts"]
 
 - id: protocol/CFG-11
@@ -195,11 +230,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 2, assets: 3, call_depth: 1, phase: "all 5", callers: "symbolic, not address(0)" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/CfgRegistry.halmos.t.sol::check_CFG_11_removeOrionVault"
   existing_tests: ["test/OrionConfigVault.test.ts"]
 
 - id: protocol/CFG-12
@@ -212,11 +248,20 @@
   spec_ref: "docs/OrionConfig.md"
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      call_depth: 2,
+      start_states: "symbolic (owner, pendingOwner) pair reached through real calls",
+      calls: "any OrionConfig selector except upgradeToAndCall (UPG-02)",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/CfgRegistry.halmos.t.sol::check_CFG_12_twoStepOwnership"
+    - "formal/test/CfgRegistry.halmos.t.sol::check_CFG_12_control_acceptSucceeds"
   existing_tests: ["test/Upgrade.test.ts"]
 
 - id: protocol/CFG-13
@@ -227,11 +272,14 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 2, assets: 3, call_depth: 1, phase: "all 5", callers: "symbolic, not address(0)" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_13_addOrionVaultGated"
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_13_lifecycleCallbacksGated"
+    - "formal/test/Cfg.halmos.t.sol::check_CFG_13_control_rolesSucceed"
   existing_tests: ["test/OrionConfigVault.test.ts"]
 
 - id: protocol/REG-01
@@ -240,11 +288,21 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { assets: 2, call_depth: 1 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      call_depth: 1,
+      phase: "all 5",
+      calls: "any OrionConfig selector except upgradeToAndCall (UPG-02), any caller but address(0)",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Upg.halmos.t.sol::check_REG_01_onlyConfig"
+    - "formal/test/Upg.halmos.t.sol::check_REG_01_noAdapterSwapOutsideIdle"
+    - "formal/test/Upg.halmos.t.sol::check_REG_01_control_ownerRebindsInIdle"
   existing_tests: ["test/PriceAdapterRegistry.test.ts"]
 
 - id: protocol/REG-02
@@ -270,11 +328,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { call_depth: 2 }
+  bounds: { contracts: "OrionConfig, LO, registry, both factories", call_depth: 2 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Upg.halmos.t.sol::check_UPG_01_timelockSetter"
   existing_tests: ["test/UpgradeTimelock.test.ts"]
 
 - id: protocol/UPG-02
@@ -284,11 +343,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { call_depth: 1 }
+  bounds: { contracts: "OrionConfig, LO, registry, both factories", call_depth: 1 }
   assumes: ["protocol/UPG-01"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Upg.halmos.t.sol::check_UPG_02_upgradeGate"
   existing_tests: ["test/Upgrade.test.ts", "test/UpgradeTimelock.test.ts"]
 
 - id: protocol/UPG-03
@@ -298,11 +358,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { call_depth: 2 }
+  bounds: { contracts: "5 UUPS implementations and proxies, vault implementation and proxy", call_depth: 2 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Upg.halmos.t.sol::check_UPG_03_initialiserNeverRunsTwice"
+    - "formal/test/Upg.halmos.t.sol::check_UPG_03_control_firstInitSucceedsOnce"
   existing_tests: ["test/Upgrade.test.ts"]
 
 - id: protocol/UPG-04

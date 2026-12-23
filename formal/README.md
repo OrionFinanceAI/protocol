@@ -256,6 +256,51 @@ relation of the whole epoch (all components, `mulDiv` outcomes) is the rest of #
 - Run time: CUS-05 against a vault or the config 20 to 23 minutes each, against the LO 7 minutes, CUS-02 1 to 2 minutes each, the
   rest under 30 seconds.
 
+### Proofs: access control, configuration, registry, upgrades (#301)
+
+Files: `test/Cfg.halmos.t.sol`, `test/CfgRegistry.halmos.t.sol`, `test/Upg.halmos.t.sol`. Common bounds: 2 vaults (transparent and
+encrypted kinds where the property needs both), 3 whitelisted assets (underlying plus two hostile-adapter assets), all five
+phases where the property is phase dependent, symbolic callers that are never `address(0)` (the guardian is `address(0)` until
+set, so a zero sender would pass the guardian check, which is not an attacker model). `upgradeToAndCall` replaces the logic of a
+proxy, so every proof that calls arbitrary selectors excludes it; its gate is UPG-02.
+
+- **CFG-05 (wiring happens once)** and **CFG-08 (underlying stays whitelisted)** come first because the external adapters rely
+  on them. `check_CFG_05_wiringOnce` starts from a bare config: the first call of each of the four wiring setters succeeds
+  exactly when the argument is non-zero (and, for the two factory setters, the system is Idle); the second call always reverts.
+  The statement says the second call reverts with `AlreadyRegistered`. That is the revert for `setLiquidityOrchestrator` and
+  `setPriceAdapterRegistry`. For `setVaultFactory` and `setEncryptedVaultFactory` called outside Idle the idle check comes
+  first and the revert is `SystemNotIdle`; in Idle it is `AlreadyRegistered`. Both are proven, the statement is unchanged, and
+  this is reported as a precision note rather than a violation. `check_CFG_05_deployedWiringImmutable` does the same on the
+  fully wired protocol. `check_CFG_08_underlyingStaysWhitelisted` runs one arbitrary config call (any selector, owner,
+  guardian, factory, LO or stranger) from five prepared states and asserts the underlying is still whitelisted; with
+  `check_CFG_08_removeUnderlyingReverts` this gives the invariant at depth 1 from each prepared state. A depth-2 sequence did not
+  finish and was replaced by this inductive form.
+- **CFG-02, 03, 04, 13 (who may call what)**: `check_CFG_02_ownerOnlyEntrypoints` for the 14 listed entrypoints with symbolic
+  arguments, `check_CFG_02_unprivilegedCallerChangesNothing` for a fingerprint of every config getter against any selector from
+  a caller with no role, `check_CFG_03_ownerOrGuardianOnly`, `check_CFG_04_idleGate` (all five phases, each listed setter),
+  `check_CFG_13_addOrionVaultGated` and `..._lifecycleCallbacksGated`. Each has a control that the documented role does succeed,
+  so the revert checks cannot pass for an unrelated reason.
+- **CFG-06, 07, 09, 10, 11 (registry shape)**: two-step sequences over the registry operations. CFG-07 assumes honest factories
+  (one address is never registered under both kinds).
+- **CFG-12 (ownership)**: a symbolic (owner, pendingOwner) pair reached through real calls, then one arbitrary non-upgrade call.
+  `acceptOwnership` by a pending owner equal to the owner clears the pending slot without changing the owner, which the rule
+  covers.
+- **REG-01 and bindings mid-epoch**: `setPriceAdapter` is reachable only from the config (`check_REG_01_onlyConfig`), and any
+  config call in phases 1 to 4 leaves the registry and the LO adapter bindings unchanged
+  (`check_REG_01_noAdapterSwapOutsideIdle`; adapters are only rebound in Idle).
+- **UPG-01, 02, 03**: timelock setter rules on the five contracts, upgrade gate on the five UUPS contracts, initialisers: the
+  implementations are never initialisable and a proxy initialises once (including the vault implementation and proxies).
+- **Not done:** UPG-04 (storage layout compatibility between releases) is structural and needs a release baseline, it stays
+  `specified`. REG-02 (`getPrice` semantics) is not in this task and stays `specified`.
+- Mutations caught (planted in a throwaway copy, `contracts/` untouched): `setMaxFulfillBatchSize` without `onlyOwner`, owner bypass of
+  an active timelock, `setMinRedeemAmount` open, idle check removed from `setMaxFulfillBatchSize`, wiring setter without
+  `AlreadyRegistered`, vault cap off by one, `setMaxOrionVaults` below the length allowed, progress set not cleared,
+  underlying removable, failed tokens ignored, manager vaults not marked, `removeOrionVault` open, owner backdoor function,
+  `addOrionVault` gate removed, LO callback gate removed, `setPriceAdapter` open, `addWhitelistedAsset` outside Idle, timelock
+  setter open, `_authorizeUpgrade` open, registry initialisers not disabled.
+- Run time: most under 2 minutes; `check_CFG_02_unprivilegedCallerChangesNothing` 5.5 min, `check_CFG_07_registryConsistency`
+  5.7 min, `check_CFG_08_underlyingStaysWhitelisted` 6 min.
+
 ### Finding and fix: protocol/LO-23 (#311)
 
 A sell inside the slippage tolerance that delivers less than its estimate is accepted. At the BuyingLeg to
