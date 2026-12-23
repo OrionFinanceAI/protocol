@@ -357,6 +357,69 @@ contract LoCustodyHalmosTest is LoCustodyBase {
         _conserved(phase, address(config), caller);
     }
 
+    struct Accounts {
+        uint256 fees;
+        uint256 pending;
+        uint256 portfolioU;
+        uint256 portfolioB;
+        uint256 supply;
+    }
+
+    function _accounts(OrionTransparentVaultLike v) internal view returns (Accounts memory a) {
+        a = Accounts(
+            v.pendingVaultFees(),
+            v.pendingDeposit(1000),
+            _portfolioOf(v, address(underlying)),
+            _portfolioOf(v, address(assetB)),
+            IERC20(address(v)).totalSupply()
+        );
+    }
+
+    function _sameAccounts(Accounts memory a, Accounts memory b) internal pure returns (bool) {
+        return
+            a.fees == b.fees &&
+            a.pending == b.pending &&
+            a.portfolioU == b.portfolioU &&
+            a.portfolioB == b.portfolioB &&
+            a.supply == b.supply;
+    }
+
+    /// @dev CUS-04, a call into one vault (any caller, any calldata, Idle or StateCommitment) leaves the other vault's
+    ///      accounts untouched, and leaves S_U unchanged (CUS-05): whatever it takes out of the LO comes out of its own
+    ///      accounts. The accounts are the pending vault fees, the pending deposits, the underlying and asset B portfolio
+    ///      and the share supply.
+    function _isolated(uint8 phase, address to, address other, address caller) internal {
+        hevm.assume(phase < 2);
+        hevm.assume(caller != address(vault0) && caller != address(vault1) && caller != address(lo));
+        _custodyBase();
+        if (phase == 1) _toStateCommitment();
+        Accounts memory before = _accounts(OrionTransparentVaultLike(other));
+        _callTarget(to, caller);
+        assert(_sameAccounts(before, _accounts(OrionTransparentVaultLike(other))));
+        assert(_surplusU() == 0);
+    }
+
+    function check_CUS_04_callToVault0(uint8 phase, address caller) public {
+        _isolated(phase, address(vault0), address(vault1), caller);
+    }
+
+    function check_CUS_04_callToVault1(uint8 phase, address caller) public {
+        _isolated(phase, address(vault1), address(vault0), caller);
+    }
+
+    /// @dev CUS-04, no entrypoint of the LO (any caller that is not a vault) changes either vault's accounts.
+    function check_CUS_04_callToLo(uint8 phase, address caller) public {
+        hevm.assume(phase < 2);
+        hevm.assume(caller != address(vault0) && caller != address(vault1) && caller != address(lo));
+        _custodyBase();
+        if (phase == 1) _toStateCommitment();
+        Accounts memory a0 = _accounts(OrionTransparentVaultLike(address(vault0)));
+        Accounts memory a1 = _accounts(OrionTransparentVaultLike(address(vault1)));
+        _callTarget(address(lo), caller);
+        assert(_sameAccounts(a0, _accounts(OrionTransparentVaultLike(address(vault0)))));
+        assert(_sameAccounts(a1, _accounts(OrionTransparentVaultLike(address(vault1)))));
+    }
+
     /// @dev CUS-05, the commitment steps: from Idle, the epoch start and every StateCommitment call up to the seal
     ///      leave S_U and S_B unchanged.
     function check_CUS_05_commitmentSteps(uint8 size) public {

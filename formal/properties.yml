@@ -752,12 +752,15 @@
       assets: 3,
       decommissioned_vaults: 0,
       vault_kinds: "transparent",
-      depth: "base state + one entrypoint or one epoch",
+      depth:
+        "base state + one entrypoint or one epoch; base state with a symbolic donation or a symbolic buffer funding +
+        one epoch with a symbolic payload (figures below 1e15, products below 2^256)",
       queue_len: 1,
     }
   assumes:
     [
       "external:erc20-standard",
+      "external:openzeppelin-math-muldiv-correct",
       "external:sp1-guest-buffer-accounting",
       "external:sp1-verifier-sound",
       "protocol/CUS-05",
@@ -767,6 +770,8 @@
   status: proven
   test:
     - "formal/test/LoCustody.halmos.t.sol::check_CUS_01_solvencyAtRest"
+    - "formal/test/LoCustodyModel.halmos.t.sol::check_CUS_01_symDonationEpoch"
+    - "formal/test/LoCustodyModel.halmos.t.sol::check_CUS_01_symBufferEpoch"
   existing_tests:
     [
       "test/LiquidityOrchestratorBufferAccrual.test.ts",
@@ -819,13 +824,33 @@
     what the composition of VLT-13 (deposit cancels), FEE-06 (vault fee claims) and VLT-14 (redemption payouts) allows
     for its own accounts; no cross-vault transfer path exists.
   spec_ref: null
-  kind: structural
-  method: structural
-  bounds: {}
-  assumes: ["protocol/VLT-13", "protocol/FEE-06", "protocol/VLT-14", "external:vault-beacon-upgrade-governed"]
+  kind: rule
+  method: halmos
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      decommissioned_vaults: 0,
+      vault_kinds: "transparent",
+      call_depth: 2,
+      queue_len: 1,
+      phases: "Idle and StateCommitment",
+    }
+  assumes:
+    [
+      "protocol/CUS-02",
+      "protocol/CUS-05",
+      "protocol/VLT-13",
+      "protocol/FEE-06",
+      "protocol/VLT-14",
+      "external:vault-beacon-upgrade-governed",
+    ]
   guarantees: true
-  status: todo
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_04_callToVault0"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_04_callToVault1"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_04_callToLo"
   existing_tests: []
 
 - id: protocol/CUS-05
