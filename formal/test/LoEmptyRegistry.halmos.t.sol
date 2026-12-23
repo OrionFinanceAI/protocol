@@ -15,6 +15,7 @@ contract LoEmptyRegistryHalmosTest is LoBase {
     function check_LO_08_emptyRegistry(uint256 t) public {
         hevm.assume(t >= block.timestamp && t < type(uint64).max);
         assert(config.orionVaultsLength() == 0);
+        uint256 deadline = block.timestamp + lo.epochDuration(); // the deadline set at deployment
         hevm.warp(t);
         bool due = lo.checkUpkeep();
 
@@ -45,7 +46,11 @@ contract LoEmptyRegistryHalmosTest is LoBase {
             hevm.warp(t + epochDuration + 1);
             assert(lo.checkUpkeep());
         } else {
+            // not rescheduled: still due exactly after the original deadline, not after t + epochDuration
+            hevm.warp(deadline);
             assert(!lo.checkUpkeep());
+            hevm.warp(deadline + 1);
+            assert(lo.checkUpkeep());
         }
     }
 }

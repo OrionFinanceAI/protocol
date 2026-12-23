@@ -1141,7 +1141,10 @@ contract LoPhaseMachineHalmosTest is LoBase {
     ///      excluded (UPG-02).
     function check_LO_17_changedOnlyThroughEntrypoints(uint8 phase, address caller) public {
         hevm.assume(phase < 5);
+        _fundBuffer(10 * EST);
+        _runEpochWithSettlement(0, EST, 0); // leaves a non-zero buffer and non-zero pending fees
         _driveTo(phase);
+        assert(lo.bufferAmount() > 0 && lo.pendingProtocolFees() > 0);
 
         bytes memory data = svm.createCalldata("LiquidityOrchestrator");
         bytes4 sel = bytes4(data);
