@@ -41,9 +41,8 @@ contract FormalDrainAdapter is IExecutionAdapter {
     function validateExecutionAdapter(address) external pure {}
 }
 
-/// @notice Custody proofs for the LiquidityOrchestrator (#298): entrypoint arithmetic (CUS-03), the outflow whitelist
-///         (CUS-02) and the surplus relations (CUS-01, CUS-05, CUS-06, CUS-07).
-contract LoCustodyHalmosTest is LoBase {
+/// @notice Base state and surplus helpers shared by the custody proofs (default build and `model` build).
+abstract contract LoCustodyBase is LoBase {
     /// @dev Epoch with empty legs whose settlement accrues `f` protocol fees; the LO is funded to back them.
     function _epochWithFees(uint256 f) internal {
         underlying.mint(address(lo), f);
@@ -54,6 +53,98 @@ contract LoCustodyHalmosTest is LoBase {
         _finishVaultOperations();
     }
 
+    address internal constant USER = address(0xB0B);
+    uint256 internal constant D0 = 1000 * 10 ** 6;
+    uint256 internal constant D1 = 700 * 10 ** 6;
+    uint256 internal constant FEE0 = 5 * 10 ** 6; // vault0 management fee accrued in the base epoch
+    uint256 internal constant XB = 7; // units of asset B the LO holds for vault0's portfolio
+
+    function _portfolioOf(OrionTransparentVaultLike v, address token) internal view returns (uint256 shares) {
+        (address[] memory tokens, uint256[] memory amounts) = v.getPortfolio();
+        for (uint256 i = 0; i < tokens.length; ++i) {
+            if (tokens[i] == token) shares += amounts[i];
+        }
+    }
+
+    /// @dev S_U of CUS-01 for the registered transparent vaults (no decommissioned vault in these states).
+    function _surplusU() internal view returns (int256) {
+        uint256 liabilities = lo.bufferAmount() + lo.pendingProtocolFees();
+        OrionTransparentVaultLike[2] memory vs = [
+            OrionTransparentVaultLike(address(vault0)),
+            OrionTransparentVaultLike(address(vault1))
+        ];
+        for (uint256 i = 0; i < 2; ++i) {
+            liabilities +=
+                _portfolioOf(vs[i], address(underlying)) +
+                vs[i].pendingVaultFees() +
+                vs[i].pendingDeposit(1000);
+        }
+        return int256(underlying.balanceOf(address(lo))) - int256(liabilities);
+    }
+
+    /// @dev S_t of CUS-07 for a leg token.
+    function _surplusT(address token) internal view returns (int256) {
+        uint256 held =
+            _portfolioOf(OrionTransparentVaultLike(address(vault0)), token) +
+                _portfolioOf(OrionTransparentVaultLike(address(vault1)), token);
+        return int256(IERC20(token).balanceOf(address(lo))) - int256(held);
+    }
+
+    function _vaultPayload(
+        int256 bv,
+        uint256 f,
+        uint256 p0,
+        uint256 m0,
+        uint256 p1,
+        uint256 m1
+    ) internal view returns (ILiquidityOrchestrator.StatesStruct memory s) {
+        s = _emptyStates(2);
+        s.bufferVariation = bv;
+        s.epochProtocolFees = f;
+        s.vaults[0].finalTotalAssets = p0 + m0;
+        s.vaults[0].managementFee = m0;
+        s.vaults[0].tokens = new address[](2);
+        s.vaults[0].shares = new uint256[](2);
+        s.vaults[0].tokens[0] = address(underlying);
+        s.vaults[0].shares[0] = p0;
+        s.vaults[0].tokens[1] = address(assetB);
+        s.vaults[0].shares[1] = XB;
+        s.vaults[1].finalTotalAssets = p1 + m1;
+        s.vaults[1].managementFee = m1;
+        s.vaults[1].tokens = new address[](1);
+        s.vaults[1].shares = new uint256[](1);
+        s.vaults[1].tokens[0] = address(underlying);
+        s.vaults[1].shares[0] = p1;
+    }
+
+    /// @dev Run one epoch (empty legs) with the given vault payload from the current Idle state.
+    function _runPayloadEpoch(ILiquidityOrchestrator.StatesStruct memory s) internal {
+        _toBuyingLeg();
+        assert(_perform(s)); // settlement
+        while (_phase() == 4) assert(_perform(s));
+        assert(_phase() == 0);
+    }
+
+    /// @dev State with a non-zero buffer, protocol fees, vault fees, vault portfolios (underlying and asset B) and
+    ///      pending deposits, reached through real calls: buffer funded, two deposits fulfilled in one epoch whose
+    ///      payload conserves the underlying, then two new deposits queued.
+    function _custodyBase() internal {
+        _fundBuffer(2 * EST);
+        _queueDeposit(vault0, USER, D0);
+        _queueDeposit(vault1, USER, D1);
+        assetB.mint(address(lo), XB);
+        uint256 f = EST / 10;
+        _runPayloadEpoch(_vaultPayload(-int256(f), f, D0 - FEE0, FEE0, D1, 0));
+        _queueDeposit(vault0, USER, 300 * 10 ** 6);
+        _queueDeposit(vault1, USER, 200 * 10 ** 6);
+        assert(_surplusU() == 0 && _surplusT(address(assetB)) == 0);
+        assert(vault0.pendingVaultFees() == FEE0 && lo.pendingProtocolFees() == f);
+    }
+}
+
+/// @notice Custody proofs for the LiquidityOrchestrator (#298): entrypoint arithmetic (CUS-03), the outflow whitelist
+///         (CUS-02) and the surplus relations (CUS-01, CUS-05, CUS-06, CUS-07).
+contract LoCustodyHalmosTest is LoCustodyBase {
     /* ------------------------------ CUS-03 ------------------------------ */
 
     /// @dev CUS-03: depositLiquidity(a) adds exactly a to the buffer and to the LO balance; withdrawLiquidity(a)
@@ -222,94 +313,6 @@ contract LoCustodyHalmosTest is LoBase {
     }
 
     /* ------------------- surplus relations: CUS-01, 05, 06, 07 ------------------- */
-
-    address internal constant USER = address(0xB0B);
-    uint256 internal constant D0 = 1000 * 10 ** 6;
-    uint256 internal constant D1 = 700 * 10 ** 6;
-    uint256 internal constant FEE0 = 5 * 10 ** 6; // vault0 management fee accrued in the base epoch
-    uint256 internal constant XB = 7; // units of asset B the LO holds for vault0's portfolio
-
-    function _portfolioOf(OrionTransparentVaultLike v, address token) internal view returns (uint256 shares) {
-        (address[] memory tokens, uint256[] memory amounts) = v.getPortfolio();
-        for (uint256 i = 0; i < tokens.length; ++i) {
-            if (tokens[i] == token) shares += amounts[i];
-        }
-    }
-
-    /// @dev S_U of CUS-01 for the registered transparent vaults (no decommissioned vault in these states).
-    function _surplusU() internal view returns (int256) {
-        uint256 liabilities = lo.bufferAmount() + lo.pendingProtocolFees();
-        OrionTransparentVaultLike[2] memory vs = [
-            OrionTransparentVaultLike(address(vault0)),
-            OrionTransparentVaultLike(address(vault1))
-        ];
-        for (uint256 i = 0; i < 2; ++i) {
-            liabilities +=
-                _portfolioOf(vs[i], address(underlying)) +
-                vs[i].pendingVaultFees() +
-                vs[i].pendingDeposit(1000);
-        }
-        return int256(underlying.balanceOf(address(lo))) - int256(liabilities);
-    }
-
-    /// @dev S_t of CUS-07 for a leg token.
-    function _surplusT(address token) internal view returns (int256) {
-        uint256 held =
-            _portfolioOf(OrionTransparentVaultLike(address(vault0)), token) +
-                _portfolioOf(OrionTransparentVaultLike(address(vault1)), token);
-        return int256(IERC20(token).balanceOf(address(lo))) - int256(held);
-    }
-
-    function _vaultPayload(
-        int256 bv,
-        uint256 f,
-        uint256 p0,
-        uint256 m0,
-        uint256 p1,
-        uint256 m1
-    ) internal view returns (ILiquidityOrchestrator.StatesStruct memory s) {
-        s = _emptyStates(2);
-        s.bufferVariation = bv;
-        s.epochProtocolFees = f;
-        s.vaults[0].finalTotalAssets = p0 + m0;
-        s.vaults[0].managementFee = m0;
-        s.vaults[0].tokens = new address[](2);
-        s.vaults[0].shares = new uint256[](2);
-        s.vaults[0].tokens[0] = address(underlying);
-        s.vaults[0].shares[0] = p0;
-        s.vaults[0].tokens[1] = address(assetB);
-        s.vaults[0].shares[1] = XB;
-        s.vaults[1].finalTotalAssets = p1 + m1;
-        s.vaults[1].managementFee = m1;
-        s.vaults[1].tokens = new address[](1);
-        s.vaults[1].shares = new uint256[](1);
-        s.vaults[1].tokens[0] = address(underlying);
-        s.vaults[1].shares[0] = p1;
-    }
-
-    /// @dev Run one epoch (empty legs) with the given vault payload from the current Idle state.
-    function _runPayloadEpoch(ILiquidityOrchestrator.StatesStruct memory s) internal {
-        _toBuyingLeg();
-        assert(_perform(s)); // settlement
-        while (_phase() == 4) assert(_perform(s));
-        assert(_phase() == 0);
-    }
-
-    /// @dev State with a non-zero buffer, protocol fees, vault fees, vault portfolios (underlying and asset B) and
-    ///      pending deposits, reached through real calls: buffer funded, two deposits fulfilled in one epoch whose
-    ///      payload conserves the underlying, then two new deposits queued.
-    function _custodyBase() internal {
-        _fundBuffer(2 * EST);
-        _queueDeposit(vault0, USER, D0);
-        _queueDeposit(vault1, USER, D1);
-        assetB.mint(address(lo), XB);
-        uint256 f = EST / 10;
-        _runPayloadEpoch(_vaultPayload(-int256(f), f, D0 - FEE0, FEE0, D1, 0));
-        _queueDeposit(vault0, USER, 300 * 10 ** 6);
-        _queueDeposit(vault1, USER, 200 * 10 ** 6);
-        assert(_surplusU() == 0 && _surplusT(address(assetB)) == 0);
-        assert(vault0.pendingVaultFees() == FEE0 && lo.pendingProtocolFees() == f);
-    }
 
     function _callTarget(address to, address caller) internal {
         bytes memory data =

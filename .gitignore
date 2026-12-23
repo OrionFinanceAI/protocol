@@ -50,3 +50,5 @@ formal/cache
 formal/.venv
 formal/out-forge
 formal/cache-forge
+formal/out-model
+formal/cache-model

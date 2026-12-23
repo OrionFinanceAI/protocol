@@ -26,6 +26,7 @@
 #   CUS custody       VLT vault accounting/flows FEE fees              COM state commitment
 #
 # External assumptions (`external:<name>`); the mapping to guarantees of other components lives outside this repo.
+#   openzeppelin-math-muldiv-correct  OpenZeppelin Math.mulDiv returns floor(x * y / d) (or reverts on d == 0 or a result above 2^256 - 1)
 #   erc20-standard                  underlying token: no fee-on-transfer, no rebasing, no transfer hooks, honest balanceOf
 #   price-adapter-available         price adapters return a non-reverting price when queried at epoch start
 #   sp1-verifier-sound              verifyProof accepts only proofs of the committed program with the given public values
@@ -875,10 +876,14 @@
       queue_len: 1,
       minibatch: 1,
       leg_len: "0..1",
+      symbolic_figures:
+        "vault payload figures (buffer variation, fees, portfolio and share amounts) up to 1e15 in the model build;
+        every product of two operands below 2^256",
     }
   assumes:
     [
       "external:erc20-standard",
+      "external:openzeppelin-math-muldiv-correct",
       "external:sp1-guest-buffer-accounting",
       "external:sp1-guest-commitment-honest",
       "external:sp1-verifier-sound",
@@ -886,6 +891,7 @@
   guarantees: true
   status: proven
   test:
+    - "formal/test/LoCustodyModel.halmos.t.sol::check_CUS_06_epochConservationSymbolic"
     - "formal/test/LoCustody.halmos.t.sol::check_CUS_06_epochConservation"
     - "formal/test/LoCustody.halmos.t.sol::check_CUS_06_epochWithRedeem"
     - "formal/test/LoCustody.halmos.t.sol::check_CUS_06_epochWithFill"

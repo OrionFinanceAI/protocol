@@ -210,8 +210,18 @@ relation of the whole epoch (all components, `mulDiv` outcomes) is the rest of #
 - **CUS-06**: a complete epoch from the base state: deposits fulfilled and vault fees accrued; with a redemption (payout from the
   vault's own formula); with a sell filling 0 to twice its estimate or failing (the difference lands in the buffer). S_U is 0
   again with tolerance 0. The payload is constrained only by `sp1-guest-buffer-accounting` (what it re-attributes sums to what
-  it fulfils). The vault figures are concrete and only `f` (and the fill) are symbolic, because `updateVaultState` prices a
-  share with `mulDiv`; this is also why no model library for `mulDiv` was needed.
+  it fulfils). In the default build the vault figures are concrete and only `f` (and the fill) are symbolic, because
+  `updateVaultState` prices a share with `mulDiv`. `check_CUS_06_epochConservationSymbolic`
+  (`LoCustodyModel.halmos.t.sol`) makes the figures symbolic (buffer variation, fees, portfolio and share amounts, each below
+  1e15) in the `model` build, where `formal/model/Math.sol` replaces OpenZeppelin's `Math` and `mulDiv` is `x * y / d`:
+  exact for products below 2^256, reverting above it, so the proof covers those products only (the 512-bit path and overflow
+  behaviour are not covered by the proof). Fidelity of the model against the real library, including all four rounding modes, is
+  checked by `MathModelFuzzTest`. Run:
+  `FOUNDRY_PROFILE=model formal/.venv/bin/halmos --forge-build-out formal/out-model --solver cvc5-int --solver-timeout-assertion 600s --contract LoCustodyModelHalmosTest --function check_CUS_06_epochConservationSymbolic`
+  (about 8 minutes, 167 paths; the default solver times out) and
+  `forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract MathModelFuzzTest --fuzz-runs 100000`.
+  The test assumes the build is the model build (it is pruned, with 0 paths, in the default build). Mutations caught: `bufferVariation`
+  applied twice, its sign flipped; a wrong model (`+1` on remainder above 1) is caught by the fuzz test.
 - **CUS-01** is the bounded form of the invariant: S_U >= 0 in the base state (and exactly the donation after a donation), kept by
   every entrypoint (CUS-05) and every epoch (CUS-06). States are those reached from deployment by the base sequence plus one
   entrypoint or one epoch; no decommissioned vault. A general inductive step over arbitrary states is not claimed.
