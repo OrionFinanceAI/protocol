@@ -190,6 +190,13 @@ reached; that gate is proven separately, not through the callbacks.
 LO-17 (d) is exact for an epoch with one sell and a symbolic `bufferVariation`, `epochProtocolFees` and reported amount; the full
 custody relation (every fill against its estimate, with balances) is #298.
 
+CUS-08 (#298, `LoAccounting.halmos.t.sol`): `FormalMovingAdapter` really moves the tokens and reports exactly what moved
+(`execution-adapter-reports-honestly`). One epoch with a sell and a buy, each filling anywhere from 0 to twice the estimate or
+failing, and a symbolic `bufferVariation`. The LO balance moves by the estimate plus delta per completed entry, a failed entry
+moves nothing, the buffer is untouched until the settlement and then changes by `bufferVariation` plus the sum of the deltas,
+once. Mutations caught: sell sign, buy sign, delta applied twice, a failed entry leaking into the delta. The balance
+relation of the whole epoch (all components, `mulDiv` outcomes) is the rest of #298.
+
 ### Finding and fix: protocol/LO-23 (#311)
 
 A sell inside the slippage tolerance that delivers less than its estimate is accepted. At the BuyingLeg to

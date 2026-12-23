@@ -860,6 +860,34 @@
   test: null
   existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
 
+# Part of #298
+- id: protocol/CUS-08
+  statement: >-
+    For each completed (not failed) leg entry, let delta be executed minus estimated underlying for a sell, and
+    estimated minus executed for a buy. When the entry executes, the LiquidityOrchestrator's underlying balance differs
+    from the estimated change by exactly delta. The sum of delta over the epoch's completed entries is added to
+    bufferAmount exactly once, at the BuyingLeg to ProcessVaultOperations settlement. A failed entry contributes
+    nothing.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds:
+    {
+      vaults: 2,
+      assets: 4,
+      call_depth: 8,
+      leg_len: "1 sell, 1 buy",
+      tolerance_bps: 10000,
+      estimate: 1e12,
+      executed: "0..2e12",
+      buffer_variation: "-1e12..1e12",
+    }
+  assumes: ["external:execution-adapter-reports-honestly", "external:erc20-standard"]
+  guarantees: true
+  status: proven
+  test: "formal/test/LoAccounting.halmos.t.sol::check_CUS_08_legEntryAccounting"
+  existing_tests: ["test/SettlementBufferShortfall.test.ts", "test/LiquidityOrchestratorSlippage.test.ts"]
+
 - id: protocol/VLT-01
   statement: >-
     Share conversions round in the vault's favour: deposit settlement mints floor(a * (S + 10^offset) / (T + 1)) shares

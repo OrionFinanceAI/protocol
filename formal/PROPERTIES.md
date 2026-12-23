@@ -5,7 +5,7 @@
 Source of truth: [`properties.yml`](properties.yml) (issue #296). Status and method definitions are in its header.
 Every proof is bounded: `bounds` records what each property is checked at.
 
-81 properties. Status: 22 proven, 58 specified, 1 todo. Method: 6 fuzz, 73 halmos, 2 structural.
+82 properties. Status: 23 proven, 58 specified, 1 todo. Method: 6 fuzz, 74 halmos, 2 structural.
 
 ## CFG: OrionConfig
 
@@ -80,6 +80,7 @@ Every proof is bounded: `bounds` records what each property is checked at.
 | CUS-05 | Surplus conservation per entrypoint: in Idle and StateCommitment, every protocol entrypoint of the LO, the vaults and the config (depositLiquidity, withdrawLiquidity, claimProtocolFees, requestDeposit, cancelDepositRequest, claimVaultFees, performUpkeep steps up to the seal, and the rest) leaves S_U (see protocol/CUS-01) unchanged; only a direct token transfer into the LO changes it. Together with CUS-01 this makes the declared-surplus equality meaningful. | rule | halmos | vaults=2, assets=2, call_depth=1, queue_len=2 | external:erc20-standard | specified | `test/LiquidityOrchestratorBufferAccrual.test.ts`, `test/reentrancy/CeiHardeningRegression.test.ts` |
 | CUS-06 | Surplus conservation across an epoch: a complete epoch (Idle to Idle) leaves S_U unchanged, so equality with the declared surplus holds again at the next Idle, with tolerance 0. Rounding must not leak dust into or out of S_U. | rule | halmos | vaults=2, assets=2, call_depth=8, queue_len=2, minibatch=1 | external:erc20-standard, external:sp1-guest-buffer-accounting, external:sp1-guest-commitment-honest, external:sp1-verifier-sound | specified | `test/LiquidityOrchestratorBufferAccrual.test.ts`, `test/orchestrator/Orchestrators.test.ts` |
 | CUS-07 | Leg-token solvency and conservation: in Idle and StateCommitment, for every whitelisted non-underlying asset t, S_t := balanceOf(LO, t) - (sum over registered vaults of portfolio[t]) satisfies S_t >= 0 and is unchanged by every protocol entrypoint; the exact equality S_t == declared surplus is the operational check. | invariant | halmos | vaults=2, assets=2, call_depth=2, vault_kinds=transparent | external:sp1-guest-commitment-honest, external:sp1-verifier-sound, external:execution-adapter-reports-honestly | specified | `test/LiquidityOrchestratorSlippage.test.ts` |
+| CUS-08 | For each completed (not failed) leg entry, let delta be executed minus estimated underlying for a sell, and estimated minus executed for a buy. When the entry executes, the LiquidityOrchestrator's underlying balance differs from the estimated change by exactly delta. The sum of delta over the epoch's completed entries is added to bufferAmount exactly once, at the BuyingLeg to ProcessVaultOperations settlement. A failed entry contributes nothing. Test: `formal/test/LoAccounting.halmos.t.sol::check_CUS_08_legEntryAccounting`. | rule | halmos | vaults=2, assets=4, call_depth=8, leg_len=1 sell, 1 buy, tolerance_bps=10000, estimate=1e12, executed=0..2e12, buffer_variation=-1e12..1e12 | external:execution-adapter-reports-honestly, external:erc20-standard | proven | `test/SettlementBufferShortfall.test.ts`, `test/LiquidityOrchestratorSlippage.test.ts` |
 
 ## VLT: Vault accounting and flows
 
