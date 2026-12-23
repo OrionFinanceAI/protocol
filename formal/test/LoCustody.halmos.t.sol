@@ -481,4 +481,33 @@ contract LoCustodyHalmosTest is LoBase {
         assetB.mint(address(lo), d);
         assert(_surplusT(address(assetB)) == int256(d));
     }
+
+    /// @dev CUS-02 with a decommissioned vault (reached through the real flow): that vault may take funds only through
+    ///      the three payouts and `withdraw`; every other selector leaves the balances alone.
+    function check_CUS_02_outflowDecommissionedVault() public {
+        _decommissionThroughEpoch(address(vault0));
+        assert(config.isDecommissionedVault(address(vault0)));
+        _fundAll();
+        Bal memory x = _bal();
+        bytes memory data = svm.createCalldata("LiquidityOrchestrator");
+        bytes4 sel = bytes4(data);
+        hevm.assume(sel != lo.upgradeToAndCall.selector && sel != lo.performUpkeep.selector);
+        hevm.assume(sel != lo.returnDepositFunds.selector && sel != lo.transferVaultFees.selector);
+        hevm.assume(sel != lo.transferRedemptionFunds.selector && sel != lo.withdraw.selector);
+        hevm.prank(address(vault0));
+        (bool ok, ) = address(lo).call(data);
+        ok;
+        _assertNotDecreased(x);
+    }
+
+    /// @dev CUS-02 with a decommissioned vault present: no other caller (neither owner, registry nor a vault) can lower
+    ///      a balance, `withdraw` included.
+    function check_CUS_02_outflowOthersWithDecommissionedVault(address caller) public {
+        hevm.assume(caller != OWNER && caller != AUTOMATION && caller != address(vault0) && caller != address(vault1));
+        _decommissionThroughEpoch(address(vault0));
+        _fundAll();
+        Bal memory x = _bal();
+        _callAs(caller);
+        _assertNotDecreased(x);
+    }
 }

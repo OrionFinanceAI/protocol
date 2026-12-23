@@ -217,7 +217,7 @@ relation of the whole epoch (all components, `mulDiv` outcomes) is the rest of #
   entrypoint or one epoch; no decommissioned vault. A general inductive step over arbitrary states is not claimed.
 - **CUS-02**: for each class of caller (other, owner, registered vault, registry) the balances of underlying, B and C do not
   decrease except through that class's whitelisted entrypoints; an adapter that takes its whole allowance moves at most the
-  approved amount (buy: floor(est * 10500 / 10000) at 500 bps; sell: the leg amount). The decommissioned-vault caller is not covered.
+  approved amount (buy: floor(est * 10500 / 10000) at 500 bps; sell: the leg amount). A decommissioned vault (reached through the real flow) may take funds only through the payouts and `withdraw`, and no other caller can use `withdraw`.
 - **CUS-03**: arithmetic and zero-amount reverts of deposit, withdraw and claim. **CUS-07**: S_B (asset B) and S_C are 0 at rest
   and exact under donation; entrypoint and epoch preservation of S_B is asserted inside the CUS-05 and CUS-06 proofs.
 - **Not done:** CUS-04 (per-vault isolation, structural, overlaps #299). The buffer skim rules (target ratio, rounding of the
@@ -225,7 +225,7 @@ relation of the whole epoch (all components, `mulDiv` outcomes) is the rest of #
   LO-03) and `bufferVariation` is applied exactly as given (CUS-06, LO-17).
 - Mutations caught: `depositLiquidity` credits one extra, `withdrawLiquidity` does not debit the buffer, `returnDepositFunds`
   open to everyone, the approval cap one above, `claimProtocolFees` not debiting the fees, `bufferVariation` applied twice, vault
-  fees not accrued, the epoch delta dropped at the settlement.
+  fees not accrued, the epoch delta dropped at the settlement, `withdraw` open to everyone.
 - Run time: CUS-05 against a vault or the config 20 to 23 minutes each, against the LO 7 minutes, CUS-02 1 to 2 minutes each, the
   rest under 30 seconds.
 

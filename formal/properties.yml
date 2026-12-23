@@ -782,7 +782,7 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 3, call_depth: 2, decommissioned_vaults: 0, tolerance_bps: 500 }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, decommissioned_vaults: "0 and 1", tolerance_bps: 500 }
   assumes: ["external:erc20-standard", "protocol/LO-05"]
   guarantees: true
   status: proven
@@ -791,6 +791,8 @@
     - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowOwner"
     - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowVault"
     - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowRegistry"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowDecommissionedVault"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowOthersWithDecommissionedVault"
     - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_legOutflowBounded"
   existing_tests: ["test/reentrancy/CeiHardeningRegression.test.ts", "test/LiquidityOrchestratorCallbacks.test.ts"]
 
