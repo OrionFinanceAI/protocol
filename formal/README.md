@@ -230,9 +230,11 @@ relation of the whole epoch (all components, `mulDiv` outcomes) is the rest of #
   approved amount (buy: floor(est * 10500 / 10000) at 500 bps; sell: the leg amount). A decommissioned vault (reached through the real flow) may take funds only through the payouts and `withdraw`, and no other caller can use `withdraw`.
 - **CUS-03**: arithmetic and zero-amount reverts of deposit, withdraw and claim. **CUS-07**: S_B (asset B) and S_C are 0 at rest
   and exact under donation; entrypoint and epoch preservation of S_B is asserted inside the CUS-05 and CUS-06 proofs.
-- **Not done:** CUS-04 (per-vault isolation, structural, overlaps #299). The buffer skim rules (target ratio, rounding of the
-  skim) are computed by the SP1 guest, not in this repository; on-chain only `setTargetBufferRatio` bounds the ratio (1..500 bps,
-  LO-03) and `bufferVariation` is applied exactly as given (CUS-06, LO-17).
+- **Not done:** CUS-04 (per-vault isolation, structural, overlaps #299).
+- **Out of scope (moved):** the buffer skim rules (target ratio, rounding of the skim and of its pro-rata split) are computed by
+  the SP1 guest, not in this repository, and are verified with the guest. Here only `setTargetBufferRatio` bounds the ratio
+  (1..500 bps, LO-03), `bufferVariation` is applied exactly as given (CUS-06, LO-17), and the guest's accounting is the assumption
+  `external:sp1-guest-buffer-accounting`.
 - Mutations caught: `depositLiquidity` credits one extra, `withdrawLiquidity` does not debit the buffer, `returnDepositFunds`
   open to everyone, the approval cap one above, `claimProtocolFees` not debiting the fees, `bufferVariation` applied twice, vault
   fees not accrued, the epoch delta dropped at the settlement, `withdraw` open to everyone.
