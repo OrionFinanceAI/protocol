@@ -34,7 +34,8 @@
 #   sp1-guest-buffer-accounting     proven bufferVariation / fees conserve underlying across the epoch
 #   sp1-guest-leg-order-stable      after a failed leg entry the re-proved leg arrays keep already-executed positions
 #   sp1-guest-skips-failed-tokens   tokens in the failed list are excluded from re-proved legs
-#   execution-adapter-reports-honestly  executed amounts returned by an adapter equal the token movements it caused
+#   execution-adapter-reports-honestly  executed amounts returned by an adapter equal the token movements it caused, i.e. the
+#                                   balance delta delivered to (or taken from) the LO
 #   automation-registry-live        some authorised caller keeps calling performUpkeep while an epoch is open
 #   vault-factories-honest          factories register each vault under the correct type, once
 #   vault-beacon-upgrade-governed   vault implementation upgrades go through a governed beacon owner
@@ -908,6 +909,7 @@
   assumes:
     [
       "external:erc20-standard",
+      "external:execution-adapter-reports-honestly",
       "external:openzeppelin-math-muldiv-correct",
       "external:sp1-guest-buffer-accounting",
       "external:sp1-guest-commitment-honest",

@@ -8,3 +8,6 @@ storage-layout = "solidity"
 statistics = true
 solver-timeout-assertion = 60000
 solver-timeout-branching = 1000
+# Model-only checks (LoCustodyModelHalmosTest) need the `model` build; select them explicitly with
+# `FOUNDRY_PROFILE=model halmos --forge-build-out formal/out-model --contract LoCustodyModelHalmosTest ...`.
+match-contract = "^(?!LoCustodyModelHalmosTest$)"

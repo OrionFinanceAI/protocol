@@ -220,7 +220,7 @@ relation of the whole epoch (all components, `mulDiv` outcomes) is the rest of #
   `FOUNDRY_PROFILE=model formal/.venv/bin/halmos --forge-build-out formal/out-model --solver cvc5-int --solver-timeout-assertion 600s --contract LoCustodyModelHalmosTest --function check_CUS_06_epochConservationSymbolic`
   (about 8 minutes, 167 paths; the default solver times out) and
   `forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract MathModelFuzzTest --fuzz-runs 100000`.
-  The test assumes the build is the model build (in the default build every path is pruned and Halmos reports an ERROR, `revert-all`; that is not a proof and not a failure of the property). Mutations caught: `bufferVariation`
+  The test assumes the build is the model build (`halmos.toml` excludes this contract from the default run; if it is selected in the default build every path is pruned and Halmos reports an ERROR, `revert-all`, which is not a proof). Mutations caught: `bufferVariation`
   applied twice, its sign flipped; a wrong model (`+1` on remainder above 1) is caught by the fuzz test.
 - **CUS-01** is a bounded form of the invariant, not a proof over every state: S_U >= 0 in the base state (and exactly the
   donation after a donation), kept by every entrypoint (CUS-05) and every epoch (CUS-06). The base is reached from deployment

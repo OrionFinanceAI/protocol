@@ -281,14 +281,15 @@ contract LoCustodyHalmosTest is LoCustodyBase {
 
     /// @dev CUS-02, the adapter clause: an adapter that takes everything it may (the whole allowance) lowers the LO's
     ///      underlying by at most floor(est * (BPS + tol) / BPS) on a buy and the leg token by at most the leg amount
-    ///      on a sell; no other balance moves. tol = 500 bps, est = EST.
+    ///      on a sell; no other balance moves. est = EST; tol = 500 bps on the buy and 10000 bps on the sell, so that the entry
+    ///      completes (the drain adapter reports 0) and the bound is checked on a completed leg, not a failed one.
     function check_CUS_02_legOutflowBounded(bool isBuy) public {
         MockUnderlyingAsset asset = new MockUnderlyingAsset(18);
         FormalDrainAdapter drain = new FormalDrainAdapter(underlying);
         hevm.prank(OWNER);
         config.addWhitelistedAsset(address(asset), address(hostilePrice), address(drain));
         hevm.prank(OWNER);
-        lo.setSlippageTolerance(500);
+        lo.setSlippageTolerance(isBuy ? 500 : 10_000);
         underlying.mint(address(lo), 10 * EST);
         asset.mint(address(lo), 10);
         _fundBuffer(2 * EST);
@@ -301,6 +302,7 @@ contract LoCustodyHalmosTest is LoCustodyBase {
         address[] memory tokens = new address[](1);
         tokens[0] = address(asset);
         assert(_perform(isBuy ? _buyStates(tokens) : _sellStates(tokens)));
+        assert(lo.getFailedEpochTokens().length == 0);
 
         assert(assetB.balanceOf(address(lo)) == b);
         if (isBuy) {
