@@ -745,11 +745,27 @@
   spec_ref: "docs/LiquidityOrchestrator.md"
   kind: invariant
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2, queue_len: 2, vault_kinds: "transparent" }
-  assumes: ["external:erc20-standard", "external:sp1-guest-buffer-accounting", "external:sp1-verifier-sound"]
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      decommissioned_vaults: 0,
+      vault_kinds: "transparent",
+      depth: "base state + one entrypoint or one epoch",
+      queue_len: 1,
+    }
+  assumes:
+    [
+      "external:erc20-standard",
+      "external:sp1-guest-buffer-accounting",
+      "external:sp1-verifier-sound",
+      "protocol/CUS-05",
+      "protocol/CUS-06",
+    ]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_01_solvencyAtRest"
   existing_tests:
     [
       "test/LiquidityOrchestratorBufferAccrual.test.ts",
@@ -766,11 +782,16 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, decommissioned_vaults: 0, tolerance_bps: 500 }
   assumes: ["external:erc20-standard", "protocol/LO-05"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowOtherCallers"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowOwner"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowVault"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowRegistry"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_legOutflowBounded"
   existing_tests: ["test/reentrancy/CeiHardeningRegression.test.ts", "test/LiquidityOrchestratorCallbacks.test.ts"]
 
 - id: protocol/CUS-03
@@ -781,11 +802,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 2, assets: 2, call_depth: 1, amount: "0..3e12" }
   assumes: ["external:erc20-standard"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_03_entrypointArithmetic"
   existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts"]
 
 - id: protocol/CUS-04
@@ -813,11 +835,25 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, queue_len: 2 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      decommissioned_vaults: 0,
+      vault_kinds: "transparent",
+      call_depth: 2,
+      queue_len: 1,
+      minibatch: "1..2",
+    }
   assumes: ["external:erc20-standard"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_entrypointToLo"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_entrypointToVault0"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_entrypointToVault1"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_entrypointToConfig"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_commitmentSteps"
   existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts", "test/reentrancy/CeiHardeningRegression.test.ts"]
 
 - id: protocol/CUS-06
@@ -827,7 +863,17 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 8, queue_len: 2, minibatch: "1" }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      decommissioned_vaults: 0,
+      vault_kinds: "transparent",
+      call_depth: 10,
+      queue_len: 1,
+      minibatch: 1,
+      leg_len: "0..1",
+    }
   assumes:
     [
       "external:erc20-standard",
@@ -836,8 +882,11 @@
       "external:sp1-verifier-sound",
     ]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_06_epochConservation"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_06_epochWithRedeem"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_06_epochWithFill"
   existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts", "test/orchestrator/Orchestrators.test.ts"]
 
 - id: protocol/CUS-07
@@ -848,16 +897,18 @@
   spec_ref: null
   kind: invariant
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2, vault_kinds: "transparent" }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, vault_kinds: "transparent" }
   assumes:
     [
+      "protocol/CUS-05",
       "external:sp1-guest-commitment-honest",
       "external:sp1-verifier-sound",
       "external:execution-adapter-reports-honestly",
     ]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_07_legTokenSolvency"
   existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
 
 # Part of #298

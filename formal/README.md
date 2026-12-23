@@ -197,6 +197,38 @@ moves nothing, the buffer is untouched until the settlement and then changes by 
 once. Mutations caught: sell sign, buy sign, delta applied twice, a failed entry leaking into the delta. The balance
 relation of the whole epoch (all components, `mulDiv` outcomes) is the rest of #298.
 
+### Proofs: custody (#298)
+
+`formal/test/LoCustody.halmos.t.sol` (CUS-01, 02, 03, 05, 06, 07) and `LoAccounting.halmos.t.sol` (CUS-08).
+
+- **Base state** (`_custodyBase`), reached through real calls: buffer funded, two deposits fulfilled in one epoch whose payload
+  conserves the underlying (portfolios in underlying and asset B, a vault fee, protocol fees), then two new deposits queued.
+  S_U (CUS-01) and S_B are asserted to be exactly 0 there.
+- **CUS-05**: symbolic calldata and caller against the LO, each vault and the config, in Idle and StateCommitment: S_U and S_B
+  are unchanged. Callers are never the vaults themselves (a vault pays out of the LO only through its own code). The commitment
+  steps up to the seal are a separate proof.
+- **CUS-06**: a complete epoch from the base state: deposits fulfilled and vault fees accrued; with a redemption (payout from the
+  vault's own formula); with a sell filling 0 to twice its estimate or failing (the difference lands in the buffer). S_U is 0
+  again with tolerance 0. The payload is constrained only by `sp1-guest-buffer-accounting` (what it re-attributes sums to what
+  it fulfils). The vault figures are concrete and only `f` (and the fill) are symbolic, because `updateVaultState` prices a
+  share with `mulDiv`; this is also why no model library for `mulDiv` was needed.
+- **CUS-01** is the bounded form of the invariant: S_U >= 0 in the base state (and exactly the donation after a donation), kept by
+  every entrypoint (CUS-05) and every epoch (CUS-06). States are those reached from deployment by the base sequence plus one
+  entrypoint or one epoch; no decommissioned vault. A general inductive step over arbitrary states is not claimed.
+- **CUS-02**: for each class of caller (other, owner, registered vault, registry) the balances of underlying, B and C do not
+  decrease except through that class's whitelisted entrypoints; an adapter that takes its whole allowance moves at most the
+  approved amount (buy: floor(est * 10500 / 10000) at 500 bps; sell: the leg amount). The decommissioned-vault caller is not covered.
+- **CUS-03**: arithmetic and zero-amount reverts of deposit, withdraw and claim. **CUS-07**: S_B (asset B) and S_C are 0 at rest
+  and exact under donation; entrypoint and epoch preservation of S_B is asserted inside the CUS-05 and CUS-06 proofs.
+- **Not done:** CUS-04 (per-vault isolation, structural, overlaps #299). The buffer skim rules (target ratio, rounding of the
+  skim) are computed by the SP1 guest, not in this repository; on-chain only `setTargetBufferRatio` bounds the ratio (1..500 bps,
+  LO-03) and `bufferVariation` is applied exactly as given (CUS-06, LO-17).
+- Mutations caught: `depositLiquidity` credits one extra, `withdrawLiquidity` does not debit the buffer, `returnDepositFunds`
+  open to everyone, the approval cap one above, `claimProtocolFees` not debiting the fees, `bufferVariation` applied twice, vault
+  fees not accrued, the epoch delta dropped at the settlement.
+- Run time: CUS-05 against a vault or the config 20 to 23 minutes each, against the LO 7 minutes, CUS-02 1 to 2 minutes each, the
+  rest under 30 seconds.
+
 ### Finding and fix: protocol/LO-23 (#311)
 
 A sell inside the slippage tolerance that delivers less than its estimate is accepted. At the BuyingLeg to
