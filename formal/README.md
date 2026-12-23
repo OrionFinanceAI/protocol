@@ -197,6 +197,65 @@ moves nothing, the buffer is untouched until the settlement and then changes by 
 once. Mutations caught: sell sign, buy sign, delta applied twice, a failed entry leaking into the delta. The balance
 relation of the whole epoch (all components, `mulDiv` outcomes) is the rest of #298.
 
+### Proofs: custody (#298)
+
+`formal/test/LoCustody.halmos.t.sol` (CUS-01, 02, 03, 05, 06, 07) and `LoAccounting.halmos.t.sol` (CUS-08).
+
+- **Base state** (`_custodyBase`), reached through real calls: buffer funded, two deposits fulfilled in one epoch whose payload
+  conserves the underlying (portfolios in underlying and asset B, a vault fee, protocol fees), then two new deposits queued.
+  S_U (CUS-01) and S_B are asserted to be exactly 0 there.
+- **CUS-05**: symbolic calldata and caller against the LO, each vault and the config, in Idle and StateCommitment: S_U and S_B
+  are unchanged. Callers are never the vaults themselves (a vault pays out of the LO only through its own code). The commitment
+  steps up to the seal are a separate proof.
+- **CUS-06**: a complete epoch from the base state: deposits fulfilled and vault fees accrued; with a redemption (payout from the
+  vault's own formula); with a sell filling 0 to twice its estimate or failing (the difference lands in the buffer). S_U is 0
+  again with tolerance 0. The payload is constrained only by `sp1-guest-buffer-accounting` (what it re-attributes sums to what
+  it fulfils). In the default build the vault figures are concrete and only `f` (and the fill) are symbolic, because
+  `updateVaultState` prices a share with `mulDiv`. `check_CUS_06_epochConservationSymbolic`
+  (`LoCustodyModel.halmos.t.sol`) makes the figures symbolic (buffer variation, fees, portfolio and share amounts, each below
+  1e15) in the `model` build, where `formal/model/Math.sol` replaces OpenZeppelin's `Math` and `mulDiv` is `x * y / d`:
+  exact for products below 2^256, reverting above it, so the proof covers those products only (the 512-bit path and overflow
+  behaviour are not covered by the proof). Fidelity of the model against the real library, including all four rounding modes, is
+  checked by `MathModelFuzzTest`. Run:
+  `FOUNDRY_PROFILE=model formal/.venv/bin/halmos --forge-build-out formal/out-model --solver cvc5-int --solver-timeout-assertion 600s --contract LoCustodyModelHalmosTest --function check_CUS_06_epochConservationSymbolic`
+  (about 8 minutes, 167 paths; the default solver times out) and
+  `forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract MathModelFuzzTest --fuzz-runs 100000`.
+  The test assumes the build is the model build (`halmos.toml` excludes this contract from the default run; if it is selected in the default build every path is pruned and Halmos reports an ERROR, `revert-all`, which is not a proof). Mutations caught: `bufferVariation`
+  applied twice, its sign flipped; a wrong model (`+1` on remainder above 1) is caught by the fuzz test.
+- **CUS-01** is a bounded form of the invariant, not a proof over every state: S_U >= 0 in the base state (and exactly the
+  donation after a donation), kept by every entrypoint (CUS-05) and every epoch (CUS-06). The base is reached from deployment
+  by the base sequence; no decommissioned vault. Two further proofs in the `model` build (`LoCustodyModel.halmos.t.sol`) make
+  the base state symbolic in one figure and run an epoch with a fully symbolic payload: `check_CUS_01_symDonationEpoch` (the
+  donation to the LO is symbolic, S_U equals it before and after) and `check_CUS_01_symBufferEpoch` (the buffer funding is
+  symbolic). Both pass in about 6 minutes with `--solver cvc5-int`. **Not proven:** symbolic queued deposits
+  (`r0` symbolic: timeout at 139 paths, 600 s per query), the buffer and donation symbolic together (timeout, 185 paths), and
+  two chained fully symbolic epochs (no result after more than two hours). A general inductive step over arbitrary states
+  would need the vaults' queue and share accounting as part of the invariant (VLT rows of #299); it is not claimed.
+- **CUS-04** (per-vault isolation): the LO checks only registry membership on its vault-facing functions, so isolation rests on
+  the vault code; it is proven for the real transparent-vault code. From the base state, in Idle and StateCommitment, a call with
+  symbolic calldata and a symbolic non-vault caller to vault0 (`check_CUS_04_callToVault0`) or vault1 (`..._callToVault1`)
+  leaves the other vault's accounts (pending vault fees, pending deposits, underlying and asset B portfolio, share supply)
+  unchanged and S_U unchanged; so whatever the called vault takes out of the LO comes out of its own accounts. A call to any LO
+  entrypoint by a non-vault caller (`check_CUS_04_callToLo`) changes neither vault's accounts. What a vault may take from its
+  own accounts (cancel bounds, fee claims, redemption payouts) is the content of VLT-13, FEE-06 and VLT-14 (#299), which are
+  listed as assumptions. A registered vault with arbitrary code is outside this proof (the vault beacon is governed). Run time
+  7 to 23 minutes each. Mutation caught: the cancel path refunding one unit too much.
+- **CUS-02**: for each class of caller (other, owner, registered vault, registry) the balances of underlying, B and C do not
+  decrease except through that class's whitelisted entrypoints; an adapter that takes its whole allowance moves at most the
+  approved amount (buy: floor(est * 10500 / 10000) at 500 bps; sell: the leg amount). A decommissioned vault (reached through the real flow) may take funds only through the payouts and `withdraw`, and no other caller can use `withdraw`.
+- **CUS-03**: arithmetic and zero-amount reverts of deposit, withdraw and claim. **CUS-07**: S_B (asset B) and S_C are 0 at rest
+  and exact under donation; entrypoint and epoch preservation of S_B is asserted inside the CUS-05 and CUS-06 proofs.
+- **Not done:** the general inductive form of CUS-01 (see above).
+- **Out of scope (moved):** the buffer skim rules (target ratio, rounding of the skim and of its pro-rata split) are computed by
+  the SP1 guest, not in this repository, and are verified with the guest. Here only `setTargetBufferRatio` bounds the ratio
+  (1..500 bps, LO-03), `bufferVariation` is applied exactly as given (CUS-06, LO-17), and the guest's accounting is the assumption
+  `external:sp1-guest-buffer-accounting`.
+- Mutations caught: `depositLiquidity` credits one extra, `withdrawLiquidity` does not debit the buffer, `returnDepositFunds`
+  open to everyone, the approval cap one above, `claimProtocolFees` not debiting the fees, `bufferVariation` applied twice, vault
+  fees not accrued, the epoch delta dropped at the settlement, `withdraw` open to everyone.
+- Run time: CUS-05 against a vault or the config 20 to 23 minutes each, against the LO 7 minutes, CUS-02 1 to 2 minutes each, the
+  rest under 30 seconds.
+
 ### Finding and fix: protocol/LO-23 (#311)
 
 A sell inside the slippage tolerance that delivers less than its estimate is accepted. At the BuyingLeg to

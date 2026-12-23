@@ -26,6 +26,7 @@
 #   CUS custody       VLT vault accounting/flows FEE fees              COM state commitment
 #
 # External assumptions (`external:<name>`); the mapping to guarantees of other components lives outside this repo.
+#   openzeppelin-math-muldiv-correct  OpenZeppelin Math.mulDiv returns floor(x * y / d) (or reverts on d == 0 or a result above 2^256 - 1)
 #   erc20-standard                  underlying token: no fee-on-transfer, no rebasing, no transfer hooks, honest balanceOf
 #   price-adapter-available         price adapters return a non-reverting price when queried at epoch start
 #   sp1-verifier-sound              verifyProof accepts only proofs of the committed program with the given public values
@@ -33,7 +34,8 @@
 #   sp1-guest-buffer-accounting     proven bufferVariation / fees conserve underlying across the epoch
 #   sp1-guest-leg-order-stable      after a failed leg entry the re-proved leg arrays keep already-executed positions
 #   sp1-guest-skips-failed-tokens   tokens in the failed list are excluded from re-proved legs
-#   execution-adapter-reports-honestly  executed amounts returned by an adapter equal the token movements it caused
+#   execution-adapter-reports-honestly  executed amounts returned by an adapter equal the token movements it caused, i.e. the
+#                                   balance delta delivered to (or taken from) the LO
 #   automation-registry-live        some authorised caller keeps calling performUpkeep while an epoch is open
 #   vault-factories-honest          factories register each vault under the correct type, once
 #   vault-beacon-upgrade-governed   vault implementation upgrades go through a governed beacon owner
@@ -745,11 +747,32 @@
   spec_ref: "docs/LiquidityOrchestrator.md"
   kind: invariant
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2, queue_len: 2, vault_kinds: "transparent" }
-  assumes: ["external:erc20-standard", "external:sp1-guest-buffer-accounting", "external:sp1-verifier-sound"]
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      decommissioned_vaults: 0,
+      vault_kinds: "transparent",
+      depth:
+        "base state + one entrypoint or one epoch; base state with a symbolic donation or a symbolic buffer funding +
+        one epoch with a symbolic payload (figures below 1e15, products below 2^256)",
+      queue_len: 1,
+    }
+  assumes:
+    [
+      "external:erc20-standard",
+      "external:openzeppelin-math-muldiv-correct",
+      "external:sp1-guest-buffer-accounting",
+      "external:sp1-verifier-sound",
+      "protocol/CUS-05",
+      "protocol/CUS-06",
+    ]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_01_solvencyAtRest"
+    - "formal/test/LoCustodyModel.halmos.t.sol::check_CUS_01_symDonationEpoch"
+    - "formal/test/LoCustodyModel.halmos.t.sol::check_CUS_01_symBufferEpoch"
   existing_tests:
     [
       "test/LiquidityOrchestratorBufferAccrual.test.ts",
@@ -766,11 +789,18 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, decommissioned_vaults: "0 and 1", tolerance_bps: 500 }
   assumes: ["external:erc20-standard", "protocol/LO-05"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowOtherCallers"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowOwner"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowVault"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowRegistry"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowDecommissionedVault"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_outflowOthersWithDecommissionedVault"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_02_legOutflowBounded"
   existing_tests: ["test/reentrancy/CeiHardeningRegression.test.ts", "test/LiquidityOrchestratorCallbacks.test.ts"]
 
 - id: protocol/CUS-03
@@ -781,11 +811,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: 2, assets: 2, call_depth: 1, amount: "0..3e12" }
   assumes: ["external:erc20-standard"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_03_entrypointArithmetic"
   existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts"]
 
 - id: protocol/CUS-04
@@ -794,13 +825,33 @@
     what the composition of VLT-13 (deposit cancels), FEE-06 (vault fee claims) and VLT-14 (redemption payouts) allows
     for its own accounts; no cross-vault transfer path exists.
   spec_ref: null
-  kind: structural
-  method: structural
-  bounds: {}
-  assumes: ["protocol/VLT-13", "protocol/FEE-06", "protocol/VLT-14", "external:vault-beacon-upgrade-governed"]
+  kind: rule
+  method: halmos
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      decommissioned_vaults: 0,
+      vault_kinds: "transparent",
+      call_depth: 2,
+      queue_len: 1,
+      phases: "Idle and StateCommitment",
+    }
+  assumes:
+    [
+      "protocol/CUS-02",
+      "protocol/CUS-05",
+      "protocol/VLT-13",
+      "protocol/FEE-06",
+      "protocol/VLT-14",
+      "external:vault-beacon-upgrade-governed",
+    ]
   guarantees: true
-  status: todo
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_04_callToVault0"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_04_callToVault1"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_04_callToLo"
   existing_tests: []
 
 - id: protocol/CUS-05
@@ -813,11 +864,25 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1, queue_len: 2 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      decommissioned_vaults: 0,
+      vault_kinds: "transparent",
+      call_depth: 2,
+      queue_len: 1,
+      minibatch: "1..2",
+    }
   assumes: ["external:erc20-standard"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_entrypointToLo"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_entrypointToVault0"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_entrypointToVault1"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_entrypointToConfig"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_05_commitmentSteps"
   existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts", "test/reentrancy/CeiHardeningRegression.test.ts"]
 
 - id: protocol/CUS-06
@@ -827,17 +892,36 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 8, queue_len: 2, minibatch: "1" }
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      decommissioned_vaults: 0,
+      vault_kinds: "transparent",
+      call_depth: 10,
+      queue_len: 1,
+      minibatch: 1,
+      leg_len: "0..1",
+      symbolic_figures:
+        "vault payload figures (buffer variation, fees, portfolio and share amounts) up to 1e15 in the model build;
+        every product of two operands below 2^256",
+    }
   assumes:
     [
       "external:erc20-standard",
+      "external:execution-adapter-reports-honestly",
+      "external:openzeppelin-math-muldiv-correct",
       "external:sp1-guest-buffer-accounting",
       "external:sp1-guest-commitment-honest",
       "external:sp1-verifier-sound",
     ]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustodyModel.halmos.t.sol::check_CUS_06_epochConservationSymbolic"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_06_epochConservation"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_06_epochWithRedeem"
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_06_epochWithFill"
   existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts", "test/orchestrator/Orchestrators.test.ts"]
 
 - id: protocol/CUS-07
@@ -848,16 +932,18 @@
   spec_ref: null
   kind: invariant
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2, vault_kinds: "transparent" }
+  bounds: { vaults: 2, assets: 3, call_depth: 2, vault_kinds: "transparent" }
   assumes:
     [
+      "protocol/CUS-05",
       "external:sp1-guest-commitment-honest",
       "external:sp1-verifier-sound",
       "external:execution-adapter-reports-honestly",
     ]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoCustody.halmos.t.sol::check_CUS_07_legTokenSolvency"
   existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
 
 # Part of #298

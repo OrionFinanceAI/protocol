@@ -19,3 +19,14 @@ remappings = [
 
 [lint]
 lint_on_build = false
+
+# Formal build with `Math.mulDiv` replaced by an exact model (products below 2^256), so that symbolic operands are
+# tractable. Use: FOUNDRY_PROFILE=model halmos --forge-build-out formal/out-model ... (see formal/README.md).
+[profile.model]
+out = "formal/out-model"
+cache_path = "formal/cache-model"
+remappings = [
+  "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
+  "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
+  "@openzeppelin/contracts/utils/math/Math.sol=formal/model/Math.sol",
+]
