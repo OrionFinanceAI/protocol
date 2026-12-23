@@ -138,6 +138,16 @@ How the proofs are built:
   guest does: input commitment = stored commitment, output commitment = keccak of the encoded states.
 - Asset C sits behind `FormalExecutionAdapter`, a hostile adapter: it can revert, report any amount, and call back into the
   protocol with arbitrary calldata. Asset B uses the honest mock adapter.
+- Other hostile parties in `LoBase.sol`: `FormalPriceAdapter` (valid price, calls back while it is queried; the registry reads it
+  through a `view` interface, so its callbacks run in a static context), `FormalVault` (every function the LO calls on a vault
+  during an epoch, benign answers, calls back first (except `manager()`, see the tool notes); its own manager, so it passes the manager check of `removeOrionVault`;
+  registered through the factory role, `vault-factories-honest`) and `FormalHolderAcl` (answers true, false, reverts, returns
+  nothing, returns 4096 bytes, or returns the word 2). The underlying is a denylist-capable ERC-20 (`MockBlacklistUnderlying`).
+- A decommissioned vault and an empty registry are reached through the real flow (`removeOrionVault`, then an epoch whose final
+  vault state is empty). The LO-08 "never had a vault" case uses `LoEmptyRegistry.halmos.t.sol` (zero vaults at deployment).
+- LO-11 recomputes the commitment independently from the public getters (leaf fields, left fold, asset fold, protocol-state
+  tuple) and reads the two commitment-cursor slots of the LO with `hevm.load` (slots 26 and 27, see `LoBase.sol`; a layout change
+  makes the proof fail, it cannot make it pass).
 - Multi-call proofs model the guest after a failure: the re-proved legs drop the failed tokens and keep the executed prefix
   (`external:sp1-guest-skips-failed-tokens`, `external:sp1-guest-leg-order-stable`).
 
@@ -147,23 +157,38 @@ How the proofs are built:
 | LO-02 | `check_LO_02_unpause_onlyOwner` | proven |
 | LO-03 | `check_LO_03_ownerOnlyEntrypoints`, `check_LO_03_zeroAndRangeRejected` | proven |
 | LO-04 | `check_LO_04_performUpkeep_gating` (+ control) | proven |
-| LO-05 | `check_LO_05_callbackGating` | specified: no decommissioned vault in the harness |
+| LO-05 | `check_LO_05_callbackGating`, `check_LO_05_callbackGatingDecommissioned` (one decommissioned vault, one registered) | proven |
 | LO-06 | `check_LO_06_pairsAlongEpoch`, `check_LO_06_legMidState`, plus the leg and window proofs | proven |
 | LO-07 | `check_LO_07_phaseWrittenOnlyByPerformUpkeep` (symbolic calldata, every phase, `upgradeToAndCall` excluded: UPG-02) | proven |
-| LO-08 | `check_LO_08_idleStartsIffDue` | specified: the empty-registry clause is not covered |
+| LO-08 | `check_LO_08_idleStartsIffDue`, `LoEmptyRegistry.halmos.t.sol::check_LO_08_emptyRegistry` (registry that never had a vault: only the next update time moves). After an epoch that decommissioned every vault the due call also discards the previous epoch's vault list: the row's statement says so and `check_LO_18_emptyRegistry` proves it | proven |
 | LO-09 | `check_LO_09_adminSettersFrozenWhenNotIdle` (+ control) | proven |
 | LO-10 | `check_LO_10_epochCounterStep` (+ the assertion in the LO-07 proof) | proven |
+| LO-11 | `check_LO_11_commitmentCursor` (non-empty deposit queues, sizes 1..2: cursor, running fold and sealed commitment against the independent recomputation) | proven |
 | LO-12 | `check_LO_12_legStep` | proven under `sp1-guest-leg-order-stable` |
-| LO-13 | `check_LO_13_vaultOperationsWindows` | proven (empty queues) |
-| LO-14 | `check_LO_14_failureIsolation` | specified: epoch delta and events of the reverted frame are not observable here |
+| LO-13 | `check_LO_13_vaultOperationsWindows` | proven (empty queues; non-empty queues in LO-20) |
+| LO-14 | `check_LO_14_failureIsolation`, `check_LO_14_epochDeltaIsolated` (after a failing entry the final buffer is the initial buffer: no epoch delta survives) | specified: the events of the reverted frame are not observable in Halmos (no log cheatcode); approvals (LO-15), delta, failed list, cursor and phase are proven |
 | LO-15 | `check_LO_15_approvalsCleared` | proven |
-| LO-16 | `check_LO_16_reentrantAdapter` (adapter calls back into the LO) | specified: vault, config and price-adapter callbacks not covered |
-| LO-18 | `check_LO_18_epochCompletion` | specified: empty-registry clause not covered |
-| LO-19 | `check_LO_19_commitmentLiveness` | proven (empty queues) |
+| LO-16 | `check_LO_16_reentrantAdapter_to{Lo,Config,Vault}`, `check_LO_16_reentrantPriceAdapter_to{Lo,Config,Vault}`, `check_LO_16_reentrantVault_to{Lo,Config,Vault}`, `check_LO_16_reentrantVault_removeSelf` | proven, see the scope below |
+| LO-17 | `check_LO_17_depositMovesOnlyBuffer` (a), `check_LO_17_ownerWithdrawals` (b, c), `check_LO_17_epochSettlement` (d), `check_LO_17_changedOnlyThroughEntrypoints` (every other entrypoint) | proven for the bounds listed in the row |
+| LO-18 | `check_LO_18_epochCompletion`, `check_LO_18_emptyRegistry` | proven |
+| LO-19 | `check_LO_19_commitmentLiveness` | proven (empty queues; queues in LO-11) |
+| LO-20 | `check_LO_20_vaultOperationsLiveness` (redeem and deposit queues, a symbolic denylisted recipient, six holder-ACL behaviours) | proven, assuming the LO holds the redemption funds (`sp1-guest-buffer-accounting`) |
 | LO-21 | `check_LO_21_epochCompletesDespiteFailures` | proven, assuming LO-23 |
+| LO-22 | `LoSlippage.fuzz.t.sol::testFuzz_LO_22_*` (Foundry fuzz, 10000 runs each) | covered as its method states (randomised testing, not a proof) |
 | LO-23 | `check_LO_23_depositUnblocksSettlement`, `check_LO_23_depositAnyPhase` | proven (fixed in #311, see below) |
 
-Not attempted yet: LO-11 (leaf-by-leaf fold order), LO-17 (clause d), LO-20 (queues, recipient behaviour), LO-22 (fuzz).
+Scope of LO-16. The adapter, price-adapter and vault each call back into the LO, the config or a vault with arbitrary calldata
+(`svm.createCalldata`, `upgradeToAndCall` excluded). Checked after the call: every call of the epoch still succeeds, the phase pair is
+an allowed one, the epoch counter moves only when the epoch ends, the buffer changes only at the settlement, the failed list and the
+approvals are clean, and no vault leaves the registry or starts decommissioning (`removeSelf` is the directed instance of that
+last check). The hostile execution adapter and the hostile vault hold funds and an allowance, so `depositLiquidity` is reachable.
+Excluded: for a callback made by a registered vault, `returnDepositFunds`, `transferVaultFees` and `transferRedemptionFunds`
+(a registered vault may be paid out of the LO balance by design, which is why `vault-factories-honest` is an assumption of the
+row). Not covered: a callback that reaches `performUpkeep` itself is rejected by the caller gating (LO-04) before `nonReentrant` is
+reached; that gate is proven separately, not through the callbacks.
+
+LO-17 (d) is exact for an epoch with one sell and a symbolic `bufferVariation`, `epochProtocolFees` and reported amount; the full
+custody relation (every fill against its estimate, with balances) is #298.
 
 ### Finding and fix: protocol/LO-23 (#311)
 
@@ -178,13 +203,32 @@ succeeds with a zero buffer) and tested against the real contracts in `test/Sett
 ### Tool notes
 
 - `hevm.prank` applies to the next call, and a `new Contract()` counts as a call: create first, prank after.
-- A symbolic size that becomes an array length or memory offset (`NotConcreteError`) must be dispatched as literals
-  (`if (size == 1) f(1); else f(2);`). Several proofs do this.
-- Symbolic `mulDiv` operands time out: leg estimates are concrete, the tolerance and reported amounts are symbolic.
-- Run time (Apple Silicon, one `--function` each): all rows not listed below finish in under 30 s; LO-07 ~3 min, LO-12 ~6 min,
-  LO-16 ~10 min, LO-21 ~13 min, `check_LO_06_legMidState` ~24 min (1383 paths). Run them separately and in parallel; they share one build,
-  so start one first and the others after its build finished.
-- Mutation check: eight deliberate contract mutations (no `whenNotPaused`, epoch counter bumped twice, vault window index not
-  advanced, buy approval not cleared, `updateMinibatchSize` not Idle-gated, failed list not cleared, guardian allowed to
-  unpause, commitment sealed one vault early) and a phase write from `setSlippageTolerance` were each caught by the proof that
-  covers them (LO-04, LO-10, LO-13, LO-15, LO-09, LO-18, LO-02, LO-19, LO-07).
+- A symbolic size that becomes an array length or memory offset (`NotConcreteError`, or an internal error naming the size in a
+  memory offset) must be dispatched as literals (`if (size == 1) f(1); else f(2);`). Several proofs do this.
+- A reverting test path passes silently: every setup call whose success matters is a low-level call followed by `assert(ok)`.
+- Symbolic `mulDiv` operands time out: leg estimates are concrete, the tolerance and reported amounts are symbolic. LO-22 is
+  a Foundry fuzz test for the same reason.
+- A hostile contract called through a `view` interface runs in a static context and cannot write storage (no call counter,
+  no depth flag there). The mutating hooks keep a depth-one flag: without it a callback that triggers its own hook recurses
+  until gas runs out, which Halmos reports as a Python `RecursionError`. `FormalVault.manager()` has no callback for the same
+  reason (the config calls it from `removeOrionVault`).
+- Callback proofs with arbitrary vault calldata (`..._toVault`) are the slowest; the three vault-callback proofs and the three
+  adapter-callback proofs take 17 to 75 minutes each when run side by side (`check_LO_16_reentrantVault_toVault` is the slowest).
+- Run time (Apple Silicon, one `--function` each, others running in parallel): rows not listed below finish in under 6 minutes;
+  LO-07 ~3 min, LO-12 ~6 min, LO-21 ~13 min, `check_LO_06_legMidState` ~24 min (1383 paths), LO-17 `changedOnlyThroughEntrypoints`
+  ~13 min (613 paths), LO-16 price-adapter callbacks 7 to 15 min, LO-16 adapter and vault callbacks 17 to 75 min. Run them separately and in parallel; they share one build,
+  so start one first and the others after its build finished (concurrent builds corrupt the cache).
+- LO-22: `forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract LoSlippageFuzzTest --fuzz-runs 10000`
+  (a separate out directory, so the Halmos build in `formal/out` is not touched).
+- Mutation check. Each proof was run against a deliberate contract mutation and failed on it:
+  - earlier rows: no `whenNotPaused` (LO-04), epoch counter bumped twice (LO-10), vault window index not advanced (LO-13), buy
+    approval not cleared (LO-15), `updateMinibatchSize` not Idle-gated (LO-09), failed list not cleared (LO-18), guardian allowed to
+    unpause (LO-02), commitment sealed one vault early (LO-19), phase write from `setSlippageTolerance` (LO-07);
+  - LO-16: `removeOrionVault` without the Idle check (a vault that is its own manager decommissions itself mid-epoch),
+    `depositLiquidity` without `nonReentrant` (a funded adapter deposits mid-leg);
+  - LO-11: fold order swapped; LO-14: a failure that leaks its epoch delta; LO-05: `withdraw` also open to registered vaults;
+  - LO-08 and LO-18: no rescheduling when the registry is empty; LO-20: no escrow when a recipient payout fails, and a holder ACL
+    that reverts propagating its revert;
+  - LO-17: fees applied twice at the settlement, deposit credited one too many, `withdrawLiquidity` without the Idle gate,
+    `claimProtocolFees` not debiting the fees;
+  - LO-22 (fuzz): buy approval cap off by one, sell accepted one below the minimum, tolerance setter without the bound.

@@ -48,3 +48,5 @@ diagram.mmd
 formal/out
 formal/cache
 formal/.venv
+formal/out-forge
+formal/cache-forge

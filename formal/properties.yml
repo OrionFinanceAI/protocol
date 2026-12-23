@@ -11,7 +11,8 @@
 #   kind:           rule | invariant | arithmetic | structural
 #   method:         halmos | verus | fuzz | structural | out-of-scope
 #   status:         todo (statement incomplete or blocked) | specified (precise, test not yet proven) | proven | violated
-#                   | out-of-scope
+#                   | out-of-scope. For `method: fuzz`, `proven` means the linked fuzz test passes at the recorded
+#                   `fuzz_runs`: randomised testing, not a proof.
 #   existing_tests: repo-local extension (not in the cross-repo schema): current Hardhat tests that exercise the property.
 #   guarantees:     true = other repos may cite this ID as an assumption.
 #
@@ -380,11 +381,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 3, call_depth: 1, decommissioned_vaults: 0 }
+  bounds: { vaults: 2, assets: 3, call_depth: 1, decommissioned_vaults: "0 and 1" }
   assumes: []
   guarantees: true
-  status: specified
-  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_05_callbackGating"
+  status: proven
+  test:
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_05_callbackGating"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_05_callbackGatingDecommissioned"
   existing_tests: ["test/LiquidityOrchestratorCallbacks.test.ts", "test/reentrancy/CeiHardeningRegression.test.ts"]
 
 - id: protocol/LO-06
@@ -422,17 +425,20 @@
 - id: protocol/LO-08
   statement: >-
     In Idle with block.timestamp <= next update time performUpkeep changes no state; in Idle when due but with no
-    registered vault it changes only the next update time (to now + epochDuration) and the phase stays Idle;
-    checkUpkeep() in Idle is exactly "block.timestamp > next update time", i.e. it signals that upkeep is due, not that
-    an epoch will start (with an empty registry the due call only reschedules); outside Idle it is true.
+    registered vault it changes only the next update time (to now + epochDuration) and the phase stays Idle (when an
+    earlier epoch left a vault list behind, the call also discards that stale list: proven in LO-18); checkUpkeep() in
+    Idle is exactly "block.timestamp > next update time", i.e. it signals that upkeep is due, not that an epoch will
+    start (with an empty registry the due call only reschedules); outside Idle it is true.
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: "0..2", assets: 2, call_depth: 1 }
   assumes: []
   guarantees: true
-  status: specified
-  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_08_idleStartsIffDue"
+  status: proven
+  test:
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_08_idleStartsIffDue"
+    - "formal/test/LoEmptyRegistry.halmos.t.sol::check_LO_08_emptyRegistry"
   existing_tests: ["test/orchestrator/Orchestrators.test.ts"]
 
 # Tracked in #309
@@ -474,11 +480,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2, minibatch: "1..2" }
+  bounds: { vaults: 2, assets: 3, call_depth: 3, minibatch: "1..2", queue_len: 1 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_11_commitmentCursor"
   existing_tests: ["test/EpochStateCommitmentBinding.test.ts"]
 
 # Tracked in #308
@@ -532,7 +539,9 @@
   assumes: []
   guarantees: true
   status: specified
-  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_14_failureIsolation"
+  test:
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_14_failureIsolation"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_14_epochDeltaIsolated"
   existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
 
 - id: protocol/LO-15
@@ -557,27 +566,40 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2 }
-  assumes: ["protocol/LO-05", "protocol/VLT-09"]
+  bounds: { vaults: "2 + 1 hostile", assets: 3, call_depth: 3, callback_targets: "LO, config, vault0", leg_len: 1 }
+  assumes: ["protocol/LO-05", "protocol/VLT-09", "external:vault-factories-honest"]
   guarantees: true
-  status: specified
-  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantAdapter"
+  status: proven
+  test:
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantAdapter_toLo"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantAdapter_toConfig"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantAdapter_toVault"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantPriceAdapter_toLo"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantPriceAdapter_toConfig"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantPriceAdapter_toVault"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantVault_toLo"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantVault_toConfig"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantVault_toVault"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_16_reentrantVault_removeSelf"
   existing_tests: ["test/reentrancy/CeiHardeningRegression.test.ts"]
 
 - id: protocol/LO-17
   statement: >-
-    bufferAmount and pendingProtocolFees change only through (a) depositLiquidity (+amount, Idle, SellingLeg or
-    BuyingLeg), (b) withdrawLiquidity (-amount <= bufferAmount, owner, Idle), (c) claimProtocolFees (-amount <=
-    pendingProtocolFees, owner), and (d) the single BuyingLeg->ProcessVaultOperations settlement, applied exactly once
-    per epoch.
+    bufferAmount and pendingProtocolFees change only through (a) depositLiquidity (+amount, any phase, #311), (b)
+    withdrawLiquidity (-amount <= bufferAmount, owner, Idle), (c) claimProtocolFees (-amount <= pendingProtocolFees,
+    owner), and (d) the single BuyingLeg->ProcessVaultOperations settlement, applied exactly once per epoch.
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2, phase: "all 5" }
-  assumes: []
+  bounds: { vaults: 2, assets: 3, call_depth: 6, phase: "all 5", leg_len: 1, minibatch: 1 }
+  assumes: ["external:erc20-standard", "external:execution-adapter-reports-honestly"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_17_depositMovesOnlyBuffer"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_17_ownerWithdrawals"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_17_epochSettlement"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_17_changedOnlyThroughEntrypoints"
   existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts"]
 
 - id: protocol/LO-18
@@ -588,11 +610,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 1 }
+  bounds: { vaults: "0..2", assets: 2, call_depth: 4 }
   assumes: []
   guarantees: true
-  status: specified
-  test: "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_18_epochCompletion"
+  status: proven
+  test:
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_18_epochCompletion"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_18_emptyRegistry"
   existing_tests: ["test/LiquidityOrchestratorEpochEnd.test.ts"]
 
 - id: protocol/LO-19
@@ -617,11 +641,30 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 4, minibatch: "1..2" }
-  assumes: ["external:automation-registry-live", "external:sp1-verifier-sound", "protocol/VLT-14", "protocol/VLT-17"]
+  bounds:
+    {
+      vaults: 2,
+      assets: 2,
+      call_depth: 4,
+      minibatch: "1..2",
+      queue_len: 1,
+      recipients: 1,
+      acl_modes: 6,
+      denylist: "on or off",
+    }
+  assumes:
+    [
+      "external:automation-registry-live",
+      "external:sp1-verifier-sound",
+      "external:sp1-guest-buffer-accounting",
+      "external:erc20-standard",
+      "protocol/VLT-14",
+      "protocol/VLT-17",
+    ]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_20_vaultOperationsLiveness"
   existing_tests: []
 
 # Tracked in #308
@@ -658,11 +701,15 @@
   spec_ref: null
   kind: arithmetic
   method: fuzz
-  bounds: { tolerance_bps: "0..10000" }
+  bounds: { tolerance_bps: "0..10000", estimate: "< 1e30", executed: "< 2e30", fuzz_runs: 10000 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoSlippage.fuzz.t.sol::testFuzz_LO_22_sellEnvelope"
+    - "formal/test/LoSlippage.fuzz.t.sol::testFuzz_LO_22_buyApprovalCap"
+    - "formal/test/LoSlippage.fuzz.t.sol::testFuzz_LO_22_toleranceBound"
+    - "formal/test/LoSlippage.fuzz.t.sol::testFuzz_LO_22_liveTolerance"
   existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/LiquidityOrchestratorSlippage.test.ts"]
 
 # Tracked in #311
