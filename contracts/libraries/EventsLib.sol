@@ -243,6 +243,11 @@ library EventsLib {
     /// @param adapter The address of the execution adapter.
     event ExecutionAdapterSet(address indexed asset, address indexed adapter);
 
+    /// @notice Emitted when the price feed of an asset failed at epoch start and the stored price was used instead
+    /// @param asset The asset whose feed failed
+    /// @param price The stored price used for the epoch
+    event StalePriceUsed(address indexed asset, uint256 price);
+
     /// @notice Protocol fees have been accrued.
     /// @param epochProtocolFees The amount of protocol fees accrued for the current epoch.
     event ProtocolFeesAccrued(uint256 indexed epochProtocolFees);

@@ -307,6 +307,8 @@ contract OrionConfig is Initializable, Ownable2StepUpgradeable, UUPSUpgradeable,
         // Register the adapters
         IPriceAdapterRegistry(priceAdapterRegistry).setPriceAdapter(asset, IPriceAdapter(priceAdapter));
         ILiquidityOrchestrator(liquidityOrchestrator).setExecutionAdapter(asset, IExecutionAdapter(executionAdapter));
+        // Seed the last known price; reverts if the feed cannot quote, so such an asset cannot be whitelisted
+        ILiquidityOrchestrator(liquidityOrchestrator).seedPrice(asset);
 
         emit EventsLib.WhitelistedAssetAdded(asset);
     }
