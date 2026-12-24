@@ -409,6 +409,11 @@ contract LiquidityOrchestrator is
     }
 
     /// @inheritdoc ILiquidityOrchestrator
+    function seedPrice(address asset) external onlyConfig {
+        _currentEpoch.pricesEpoch[asset] = IPriceAdapterRegistry(config.priceAdapterRegistry()).getPrice(asset);
+    }
+
+    /// @inheritdoc ILiquidityOrchestrator
     function pause() external onlyAdminOrGuardian {
         _pause();
         emit EventsLib.ProtocolPaused(msg.sender);
@@ -572,9 +577,13 @@ contract LiquidityOrchestrator is
         uint256[] memory prices = new uint256[](assets.length);
         IPriceAdapterRegistry registry = IPriceAdapterRegistry(config.priceAdapterRegistry());
         for (uint16 i = 0; i < assets.length; ++i) {
-            uint256 price = registry.getPrice(assets[i]);
-            _currentEpoch.pricesEpoch[assets[i]] = price;
-            prices[i] = price;
+            // A failing feed must not stop the epoch: keep the last stored price and flag it.
+            try registry.getPrice(assets[i]) returns (uint256 price) {
+                _currentEpoch.pricesEpoch[assets[i]] = price;
+            } catch {
+                emit EventsLib.StalePriceUsed(assets[i], _currentEpoch.pricesEpoch[assets[i]]);
+            }
+            prices[i] = _currentEpoch.pricesEpoch[assets[i]];
         }
         emit EventsLib.EpochStart(epochCounter, assets, prices, actualEpochDuration);
     }

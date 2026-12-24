@@ -15,6 +15,9 @@ contract MockPriceAdapter is IPriceAdapter {
     /// @dev When set, getPriceData returns (0, 14) for the asset (broken-adapter tests).
     mapping(address => bool) public forceZeroPrice;
 
+    /// @dev When set, getPriceData reverts for the asset (feed-outage tests).
+    mapping(address => bool) public forceRevert;
+
     /// @notice Default price for non-ERC4626 assets when not explicitly configured (14-decimal scaled)
     uint256 public constant DEFAULT_MOCK_PRICE = 1e14; // 1.0 in 14 decimals
 
@@ -48,8 +51,14 @@ contract MockPriceAdapter is IPriceAdapter {
         forceZeroPrice[asset] = enabled;
     }
 
+    /// @notice Make getPriceData revert for `asset` (feed outage).
+    function setForceRevert(address asset, bool enabled) external {
+        forceRevert[asset] = enabled;
+    }
+
     /// @inheritdoc IPriceAdapter
     function getPriceData(address asset) external view returns (uint256 price, uint8 decimals) {
+        if (forceRevert[asset]) revert("MockPriceAdapter: feed down");
         if (forceZeroPrice[asset]) {
             return (0, 14);
         }

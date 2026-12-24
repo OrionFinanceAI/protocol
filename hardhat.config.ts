@@ -34,6 +34,12 @@ const config = defineConfig({
   },
 
   networks: {
+    // `hardhat test` connects to the built-in `default` network, not `hardhat`: the size limit is lifted here so that
+    // the LiquidityOrchestrator test harnesses (subclasses of the production contract) can be deployed.
+    default: {
+      type: "edr-simulated",
+      allowUnlimitedContractSize: true,
+    },
     hardhat: {
       type: "edr-simulated",
       chainType: "l1",

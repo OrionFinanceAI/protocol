@@ -333,6 +333,23 @@ output checks.
   commitment, `bufferAmount` dropped from the protocol state, leg failure not re-deriving, slippage added to the protocol state,
   leaf without high-water mark, another call rewriting the commitment, another call moving a snapshot, seal not writing.
 
+### Proofs: price feed failures (#318)
+
+File: `test/Price.halmos.t.sol`. A symbolic feed (`FormalSymbolicFeed`) reverts, reports zero or reports a price, as the proof
+chooses; prices use the registry's 14 decimals, so the registry reads them unchanged. Bounds: 2 vaults, 4 assets, one call.
+
+- **LO-24**: whatever the feed of one asset does at epoch start, the epoch starts (`performUpkeep` succeeds and the phase is
+  StateCommitment); the asset's epoch price is the feed's when it quotes and the stored one when it does not, and the other
+  assets are priced live. `check_LO_24_lastPriceCarriesOver` runs two epochs: a failure keeps the last live price, a recovery
+  reads live again. The `StalePriceUsed` event and the `EpochStart` prices are checked in `test/StalePriceFallback.test.ts`
+  (Halmos does not read logs); the committed price is the epoch price, which the proof checks through `getAssetPrices`.
+- **REG-03**: `addWhitelistedAsset` succeeds exactly when the registry can quote the asset, then stores that price; replacing
+  the adapter refreshes it; a failed attempt whitelists nothing. `seedPrice` is callable by OrionConfig only, in every phase.
+- Existing proofs affected: every setup now seeds prices in `addWhitelistedAsset`, so the hostile price adapters are called
+  during whitelisting as well as at epoch start. All earlier suites were re-run against the change (see the PR).
+- Mutations caught: no try/catch at epoch start, the catch dropping the stored price, no seeding in `OrionConfig`, `seedPrice`
+  open to everyone.
+
 ### Finding and fix: protocol/LO-23 (#311)
 
 A sell inside the slippage tolerance that delivers less than its estimate is accepted. At the BuyingLeg to

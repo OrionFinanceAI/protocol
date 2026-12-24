@@ -28,7 +28,6 @@
 # External assumptions (`external:<name>`); the mapping to guarantees of other components lives outside this repo.
 #   openzeppelin-math-muldiv-correct  OpenZeppelin Math.mulDiv returns floor(x * y / d) (or reverts on d == 0 or a result above 2^256 - 1)
 #   erc20-standard                  underlying token: no fee-on-transfer, no rebasing, no transfer hooks, honest balanceOf
-#   price-adapter-available         price adapters return a non-reverting price when queried at epoch start
 #   keccak256-collision-resistant   keccak256 is collision resistant: equal hashes imply equal preimages
 #   sp1-verifier-sound              verifyProof accepts only proofs of the committed program with the given public values
 #   sp1-guest-commitment-honest     the proven program computes outputs exactly as specified from the committed inputs
@@ -316,11 +315,30 @@
   kind: rule
   method: halmos
   bounds: { assets: 2, call_depth: 1 }
-  assumes: ["external:price-adapter-available"]
+  assumes: []
   guarantees: true
   status: specified
   test: null
   existing_tests: ["test/PriceAdapterRegistry.test.ts", "test/LiquidityOrchestratorRegistryLiveRead.test.ts"]
+
+- id: protocol/REG-03
+  statement: >-
+    Prices are seeded when an asset is whitelisted (#318): addWhitelistedAsset succeeds only if the registry can quote
+    the asset (the feed does not revert and reports a non-zero price), and then stores that price as the asset's stored
+    price; replacing the adapter refreshes it; a failed attempt whitelists nothing and stores nothing. Only OrionConfig
+    can seed a price on the LiquidityOrchestrator, in any phase.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { assets: 4, call_depth: 1, feed_modes: "revert, zero, price", phase: "all 5 for the caller check" }
+  assumes: []
+  guarantees: true
+  status: proven
+  test:
+    - "formal/test/Price.halmos.t.sol::check_REG_03_seedOnWhitelist"
+    - "formal/test/Price.halmos.t.sol::check_REG_03_replaceRefreshes"
+    - "formal/test/Price.halmos.t.sol::check_REG_03_seedOnlyConfig"
+  existing_tests: ["test/StalePriceFallback.test.ts"]
 
 - id: protocol/UPG-01
   statement: >-
@@ -1560,3 +1578,22 @@
     - "formal/test/Com.halmos.t.sol::check_COM_06_otherCallsKeepSnapshot"
     - "formal/test/Com.halmos.t.sol::check_COM_06_slippageOutsideCommitment"
   existing_tests: ["test/SlippageToleranceMidEpoch.test.ts", "test/EpochStateCommitmentBinding.test.ts"]
+
+- id: protocol/LO-24
+  statement: >-
+    A failing price feed never stops an epoch (#318): at epoch start the registry price of each whitelisted asset is
+    read with the failure caught per asset. When the feed reverts or reports a zero price, the asset keeps its stored
+    price (the last live price, or the seed from whitelisting), StalePriceUsed(asset, price) is emitted with the price
+    used, and the epoch price, the EpochStart price and the committed price are that stored price; otherwise the epoch
+    price is the registry price. Other assets are unaffected, and a feed that recovers is read live again.
+  spec_ref: null
+  kind: rule
+  method: halmos
+  bounds: { vaults: 2, assets: 4, call_depth: 1, feed_modes: "revert, zero, price", epochs: "1 and 2" }
+  assumes: []
+  guarantees: true
+  status: proven
+  test:
+    - "formal/test/Price.halmos.t.sol::check_LO_24_feedFailureNeverStopsEpoch"
+    - "formal/test/Price.halmos.t.sol::check_LO_24_lastPriceCarriesOver"
+  existing_tests: ["test/StalePriceFallback.test.ts"]

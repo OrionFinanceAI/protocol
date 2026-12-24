@@ -179,6 +179,12 @@ interface ILiquidityOrchestrator {
     /// @dev Can only be called by the Orion Config contract.
     function setExecutionAdapter(address asset, IExecutionAdapter adapter) external;
 
+    /// @notice Stores the current registry price of an asset as its last known price.
+    /// @param asset The address of the asset.
+    /// @dev Can only be called by the Orion Config contract when an asset is whitelisted or its adapter replaced.
+    ///      Reverts if the registry cannot quote the asset.
+    function seedPrice(address asset) external;
+
     /// @notice Returns the execution adapter for a given asset
     /// @param asset The address of the asset
     /// @return The execution adapter for the asset
