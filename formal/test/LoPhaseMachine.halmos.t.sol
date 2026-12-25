@@ -1212,6 +1212,24 @@ contract LoPhaseMachineHalmosTest is LoBase {
         assert(lo.pendingProtocolFees() == fees0 + f);
     }
 
+    /// @dev FEE-07 is the pendingProtocolFees half of LO-17: it grows only by the epochProtocolFees of the single
+    ///      BuyingLeg -> ProcessVaultOperations settlement. Same proof as `check_LO_17_epochSettlement`.
+    function check_FEE_07_growsOnlyAtSettlement(int256 bv, uint256 f, uint256 ret) public {
+        check_LO_17_epochSettlement(bv, f, ret);
+    }
+
+    /// @dev FEE-07, the other half: it shrinks only through claimProtocolFees(c) with 0 < c <= pending, in any phase.
+    ///      Same proof as `check_LO_17_ownerWithdrawals`.
+    function check_FEE_07_shrinksOnlyThroughClaim(uint8 phase, uint256 w, uint256 c) public {
+        check_LO_17_ownerWithdrawals(phase, w, c);
+    }
+
+    /// @dev FEE-07, "only": any other call leaves the pending fees unchanged. Same proof as
+    ///      `check_LO_17_changedOnlyThroughEntrypoints`.
+    function check_FEE_07_changedOnlyThroughEntrypoints(uint8 phase, address caller) public {
+        check_LO_17_changedOnlyThroughEntrypoints(phase, caller);
+    }
+
     /// @dev Epoch with one sell of C (the hostile adapter reports `ret`), no buy, settlement (bv, f). Buffer and fees are
     ///      unchanged by every call except the BuyingLeg -> ProcessVaultOperations one.
     function _runEpochWithSettlement(int256 bv, uint256 f, uint256 ret) internal {
