@@ -95,7 +95,16 @@ def run_halmos(tmp, test, build):
         env.setdefault("HALMOS_ALLOW_DOWNLOAD", "1")
     proc = subprocess.run(cmd, cwd=tmp, env=env, capture_output=True, text=True)
     out = re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout + proc.stderr)
-    return [RESULT.match(line).groups() for line in out.splitlines() if RESULT.match(line)]
+    return [RESULT.match(line).groups() for line in out.splitlines() if RESULT.match(line)], proc.returncode
+
+
+def expected_functions(test):
+    manifest = json.loads(MANIFEST.read_text())["tests"]
+    return {
+        x["function"]
+        for x in manifest
+        if x["contract"] == test["contract"] and x["function"].startswith(test["function"])
+    }
 
 
 def cmd_run(args):
@@ -110,12 +119,14 @@ def cmd_run(args):
         target.write_text(text.replace(m["old"], m["new"], 1))
         results, outcome = [], "survived"
         for test in m["tests"]:
-            res = run_halmos(tmp, test, m["build"])
+            res, code = run_halmos(tmp, test, m["build"])
             results.append({"test": f"{test['contract']}.{test['function']}", "results": [{"function": f, "status": s} for s, f in res]})
             if any(s == "FAIL" for s, _ in res):
                 outcome = "caught"
                 break
-            if not res or any(s != "PASS" for s, _ in res):
+            passed = {f for s, f in res if s == "PASS"}
+            complete = expected_functions(test) <= passed and all(s == "PASS" for s, _ in res)
+            if not complete or code != 0:
                 outcome = "inconclusive"
         report = {"id": m["id"], "outcome": outcome, "tests": results, "seconds": round(time.time() - t0)}
     finally:

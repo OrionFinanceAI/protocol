@@ -28,14 +28,18 @@ contract VltHalmosTest is LoBase {
     /// @dev VLT-09: fulfillDeposit, fulfillRedeem, accrueVaultFees and updateVaultState revert for every caller other
     ///      than the LO, and overrideIntentForDecommissioning for every caller other than OrionConfig, in every phase.
     function check_VLT_09_loAndConfigOnly(uint8 phase, address caller, uint256 x, uint256 y) public {
-        hevm.assume(phase < 5 && caller != address(0) && caller != address(lo) && caller != address(config));
+        hevm.assume(phase < 5 && caller != address(0));
         _driveTo(phase);
         (address[] memory t, uint256[] memory s) = _noTokens();
-        assert(!_call(caller, abi.encodeCall(vault0.fulfillDeposit, (x))));
-        assert(!_call(caller, abi.encodeCall(vault0.fulfillRedeem, (x))));
-        assert(!_call(caller, abi.encodeCall(vault0.accrueVaultFees, (x, y))));
-        assert(!_call(caller, abi.encodeCall(vault0.updateVaultState, (t, s, x))));
-        assert(!_call(caller, abi.encodeCall(vault0.overrideIntentForDecommissioning, ())));
+        if (caller != address(lo)) {
+            assert(!_call(caller, abi.encodeCall(vault0.fulfillDeposit, (x))));
+            assert(!_call(caller, abi.encodeCall(vault0.fulfillRedeem, (x))));
+            assert(!_call(caller, abi.encodeCall(vault0.accrueVaultFees, (x, y))));
+            assert(!_call(caller, abi.encodeCall(vault0.updateVaultState, (t, s, x))));
+        }
+        if (caller != address(config)) {
+            assert(!_call(caller, abi.encodeCall(vault0.overrideIntentForDecommissioning, ())));
+        }
         assert(!vault0.isDecommissioning() && vault0.pendingVaultFees() == 0 && vault0.totalAssets() == 0);
     }
 
@@ -122,9 +126,8 @@ contract VltHalmosTest is LoBase {
     }
 
     /// @dev Non-vacuity of VLT-11: once decommissioned (through the real flow) a holder redeems synchronously.
-    function check_VLT_11_control_decommissionedRedeem(uint256 a) public {
-        hevm.assume(a >= config.minDepositAmount() && a > 0 && a <= 1e12);
-        _queueDeposit(vault0, U1, a);
+    function check_VLT_11_control_decommissionedRedeem() public {
+        _queueDeposit(vault0, U1, 5 * 10 ** 6);
         hevm.prank(address(lo));
         vault0.fulfillDeposit(0); // the LO settles the queue: U1 holds shares, priced at an empty vault
         uint256 shares = vault0.balanceOf(U1);

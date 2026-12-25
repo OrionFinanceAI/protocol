@@ -609,6 +609,12 @@
     },
     {
       "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_17_buyMinibatchSettlement",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
       "function": "check_LO_17_changedOnlyThroughEntrypoints",
       "tier": "slow",
       "minutes": 3.5
@@ -928,6 +934,18 @@
     {
       "contract": "VltModelHalmosTest",
       "function": "check_VLT_08_decommissionedRedeem",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_08_decommissionedRedeemControl",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_08_lemmaPayoutBound",
       "tier": "model",
       "minutes": 1
     },

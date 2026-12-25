@@ -137,14 +137,26 @@ contract VltModelHalmosTest is VltBase {
     function check_VLT_02_assetsRoundTrip(uint256 x, uint256 total, uint256 supply, uint8 off) public {
         hevm.assume(_isModelBuild());
         hevm.assume(off <= 12 && x <= MAX && total <= MAX && supply <= MAX);
-        for (uint8 o = 0; o <= 12; ++o) {
-            if (off == o) {
-                FormalConversions c = _conv(o);
-                uint256 sh = c.toShares(x, total, supply, Math.Rounding.Floor);
-                hevm.assume(sh * (total + 1) <= x * (supply + 10 ** o));
-                assert(c.toAssets(sh, total, supply, Math.Rounding.Floor) <= x);
-            }
-        }
+        if (off == 0) _assetsRT(0, x, total, supply);
+        else if (off == 1) _assetsRT(1, x, total, supply);
+        else if (off == 2) _assetsRT(2, x, total, supply);
+        else if (off == 3) _assetsRT(3, x, total, supply);
+        else if (off == 4) _assetsRT(4, x, total, supply);
+        else if (off == 5) _assetsRT(5, x, total, supply);
+        else if (off == 6) _assetsRT(6, x, total, supply);
+        else if (off == 7) _assetsRT(7, x, total, supply);
+        else if (off == 8) _assetsRT(8, x, total, supply);
+        else if (off == 9) _assetsRT(9, x, total, supply);
+        else if (off == 10) _assetsRT(10, x, total, supply);
+        else if (off == 11) _assetsRT(11, x, total, supply);
+        else if (off == 12) _assetsRT(12, x, total, supply);
+    }
+
+    function _assetsRT(uint8 o, uint256 x, uint256 total, uint256 supply) internal {
+        FormalConversions c = _conv(o);
+        uint256 sh = c.toShares(x, total, supply, Math.Rounding.Floor);
+        hevm.assume(sh * (total + 1) <= x * (supply + 10 ** o));
+        assert(c.toAssets(sh, total, supply, Math.Rounding.Floor) <= x);
     }
 
     /// @dev VLT-02: and converting shares to assets and back never returns more than the shares. The solver is given
@@ -153,18 +165,30 @@ contract VltModelHalmosTest is VltBase {
     function check_VLT_02_sharesRoundTrip(uint256 x, uint256 total, uint256 supply, uint8 off) public {
         hevm.assume(_isModelBuild());
         hevm.assume(off <= 12 && x <= MAX && total <= MAX && supply <= MAX);
-        for (uint8 o = 0; o <= 12; ++o) {
-            if (off == o) {
-                FormalConversions c = _conv(o);
-                uint256 n = supply + 10 ** o;
-                uint256 d = total + 1;
-                uint256 as_ = c.toAssets(x, total, supply, Math.Rounding.Floor);
-                uint256 back = c.toShares(as_, total, supply, Math.Rounding.Floor);
-                hevm.assume(as_ * n <= x * d && back * d <= as_ * n);
-                hevm.assume(back * d > x * d || back <= x);
-                assert(back <= x);
-            }
-        }
+        if (off == 0) _sharesRT(0, x, total, supply);
+        else if (off == 1) _sharesRT(1, x, total, supply);
+        else if (off == 2) _sharesRT(2, x, total, supply);
+        else if (off == 3) _sharesRT(3, x, total, supply);
+        else if (off == 4) _sharesRT(4, x, total, supply);
+        else if (off == 5) _sharesRT(5, x, total, supply);
+        else if (off == 6) _sharesRT(6, x, total, supply);
+        else if (off == 7) _sharesRT(7, x, total, supply);
+        else if (off == 8) _sharesRT(8, x, total, supply);
+        else if (off == 9) _sharesRT(9, x, total, supply);
+        else if (off == 10) _sharesRT(10, x, total, supply);
+        else if (off == 11) _sharesRT(11, x, total, supply);
+        else if (off == 12) _sharesRT(12, x, total, supply);
+    }
+
+    function _sharesRT(uint8 o, uint256 x, uint256 total, uint256 supply) internal {
+        FormalConversions c = _conv(o);
+        uint256 n = supply + 10 ** o;
+        uint256 d = total + 1;
+        uint256 as_ = c.toAssets(x, total, supply, Math.Rounding.Floor);
+        uint256 back = c.toShares(as_, total, supply, Math.Rounding.Floor);
+        hevm.assume(as_ * n <= x * d && back * d <= as_ * n);
+        hevm.assume(back * d > x * d || back <= x);
+        assert(back <= x);
     }
 
     /* ------------------------------- VLT-03 ------------------------------- */
@@ -299,20 +323,49 @@ contract VltModelHalmosTest is VltBase {
         assert(vault0.totalAssets() == total);
     }
 
+    /// @dev VLT-08, arithmetic lemma, proved on its own: a holding s of at most the seeded supply S is worth at most the
+    ///      total, floor(s * (T + 1) / (S + V)) <= T, so the decommissioned redeem never underflows totalAssets.
+    function check_VLT_08_lemmaPayoutBound(uint256 total, uint256 s) public {
+        hevm.assume(_isModelBuild());
+        uint256 supply = _shares(0) + _shares(1) + _shares(2);
+        hevm.assume(total <= 1e24 && s <= supply);
+        hevm.assume(s * (total + 1) <= supply * (total + 1)); // lemma check_VLT_18_lemmaMonotone, s <= S
+        assert((s * (total + 1)) / (supply + V) <= total);
+    }
+
     /// @dev VLT-08, the decommissioned redeem: totalAssets drops by exactly previewRedeem(shares), and the LO pays that
     ///      amount to the receiver.
     function check_VLT_08_decommissionedRedeem(uint256 total, uint256 s) public {
         hevm.assume(_isModelBuild());
         hevm.assume(total <= 1e24 && s > 0 && s <= _shares(0));
         _seed(3);
-        _setTotal(total);
         underlying.mint(address(lo), 1e30);
         _decommissionThroughEpoch(address(vault0));
-        uint256 before = vault0.totalAssets();
+        assert(config.isDecommissionedVault(address(vault0)));
+        _setTotal(total); // after decommissioning: the epoch's own write of zero must not replace the symbolic total
+        assert(vault0.totalAssets() == total);
         uint256 expected = vault0.previewRedeem(s);
+        hevm.assume(expected <= total); // lemma check_VLT_08_lemmaPayoutBound, with previewRedeem = floor formula (VLT-18)
         uint256 bal = underlying.balanceOf(U1);
         assert(_vault(U1, abi.encodeCall(vault0.redeem, (s, U1, U1))));
-        assert(vault0.totalAssets() == before - expected);
+        assert(vault0.totalAssets() == total - expected);
+        assert(underlying.balanceOf(U1) - bal == expected);
+    }
+
+    /// @dev Non-vacuity of `check_VLT_08_decommissionedRedeem`: with a positive total the payout is positive and
+    ///      totalAssets falls by exactly that amount.
+    function check_VLT_08_decommissionedRedeemControl() public {
+        hevm.assume(_isModelBuild());
+        _seed(3);
+        underlying.mint(address(lo), 1e30);
+        _decommissionThroughEpoch(address(vault0));
+        assert(config.isDecommissionedVault(address(vault0)));
+        _setTotal(10 ** 12);
+        uint256 expected = vault0.previewRedeem(_shares(0));
+        assert(expected > 0);
+        uint256 bal = underlying.balanceOf(U1);
+        assert(_vault(U1, abi.encodeCall(vault0.redeem, (_shares(0), U1, U1))));
+        assert(vault0.totalAssets() == 10 ** 12 - expected);
         assert(underlying.balanceOf(U1) - bal == expected);
     }
 

@@ -426,7 +426,14 @@ contract VltQueueHalmosTest is VltBase {
     function check_VLT_08_decommissionedOnlyLoChangesTotal(address caller) public {
         hevm.assume(caller != address(0) && caller != address(lo) && caller != address(vault0));
         _richState();
+        // decommissioning completes only once no request is queued: the requests are cancelled, the escrowed share claim stays
+        assert(_vault(U1, abi.encodeCall(vault0.cancelDepositRequest, (_a(0)))));
+        assert(_vault(U1, abi.encodeCall(vault0.cancelRedeemRequest, (_shares(0)))));
+        assert(_vault(U2, abi.encodeCall(vault0.cancelRedeemRequest, (_shares(1) / 2))));
+        assert(vault0.pendingDepositCount() == 0 && vault0.pendingRedeemCount() == 0);
+        assert(vault0.totalPendingShareClaims() > 0);
         _decommissionThroughEpoch(address(vault0));
+        assert(config.isDecommissionedVault(address(vault0)));
         _totalAssetsUnchangedByAnyCall(caller);
     }
 
@@ -465,7 +472,9 @@ contract VltQueueHalmosTest is VltBase {
         assert(ok == valid);
         (address[] memory after_, uint32[] memory weights) = vault0.getIntent();
         if (ok) {
-            assert(after_.length == len && weights[0] == w0 && after_[0] == _tok(t0));
+            assert(after_.length == len && weights.length == len);
+            assert(after_[0] == _tok(t0) && weights[0] == w0);
+            if (len > 1) assert(after_[1] == _tok(t1) && weights[1] == w1);
         } else {
             assert(after_.length == before.length);
         }

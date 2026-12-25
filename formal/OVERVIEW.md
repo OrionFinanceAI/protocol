@@ -18,7 +18,9 @@ an input that breaks an `assert` or shows that none exists **within the recorded
 - Hostile counterparts (adapters, price feeds, holder access-control contracts, vaults, tokens) are modelled by symbolic
   mock contracts inside the tests, so properties that must hold against them carry no assumption about them.
 - The Solidity under test is the code in `contracts/` at the commit the proofs ran against; the specs, the catalogue and
-  the contracts are one commit, and CI refuses a change that breaks any of them.
+  the contracts are one commit. Pull requests are checked against the catalogue and the fast proofs; the slow proofs,
+  the model-build proofs and the mutation tests run weekly and on demand
+  ([Continuous integration](#continuous-integration)).
 
 ## What is covered
 
