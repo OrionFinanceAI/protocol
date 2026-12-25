@@ -3,9 +3,10 @@
 Bounded symbolic execution of the core contracts with [Halmos](https://github.com/a16z/halmos). Hardhat stays the
 primary toolchain; this directory adds a Foundry-compatible build next to it. Tracking issue: #295 (spike: #297).
 
-> Status: the property catalogue (#296) is in place and the LiquidityOrchestrator phase machine is proven within
-> bounds (#297, see [Proofs](#proofs-liquidityorchestrator-phase-machine)). The liveness gap it found
-> (protocol/LO-23, #311) is fixed and proven. Everything else in the catalogue is still `specified`.
+> **Reviewers (auditors, integrators): start with [`OVERVIEW.md`](OVERVIEW.md)**: assumptions, limitations, how to run and what CI checks.
+>
+> Status: every area of the catalogue is proven within recorded bounds except three rows (UPG-04, REG-02, LO-14), see
+> [`OVERVIEW.md`](OVERVIEW.md#known-limitations). The sections below are the working log of each issue (#297 onwards).
 
 ## Layout
 
@@ -373,7 +374,7 @@ phases, time (below 2^64), and in the model build the settlement totals and amou
   `FOUNDRY_PROFILE=model formal/.venv/bin/halmos --forge-build-out formal/out-model --solver cvc5-int --solver-timeout-assertion 600000 --contract VltModelHalmosTest`
   (excluded from the default run in `halmos.toml`; in the default build every test reports ERROR, which is not a proof). The
   two round-trip proofs and the redemption sum bound are nonlinear: they are proved with arithmetic lemmas
-  (`check_VLT_02_lemmaFloorTimes`, `check_VLT_02_lemmaCancel`, `check_VLT_18_lemmaMonotone`,
+  (`check_VLT_02_lemmaFloorTimes`, `check_VLT_02_lemmaCancel`, `check_VLT_18_lemmaDistribute`, `check_VLT_18_lemmaMonotone`,
   `check_VLT_18_lemmaSuperadditive`), each proved on its own and then passed to the solver as an assumption instance in the
   composite test. VLT-18 is proved for two holders and for the whole supply; k holders follow by induction on the
   superadditivity lemma but are not machine-checked as such.

@@ -1,0 +1,1079 @@
+{
+  "_comment": "Estimated minutes are from runs on Apple Silicon; the scheduled full run uploads measured timings. Tiers: fast = every pull request, slow and model = scheduled, one job each.",
+  "tests": [
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_02_control_ownerSucceeds",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_02_ownerOnlyEntrypoints",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_02_unprivilegedCallerChangesNothing",
+      "tier": "slow",
+      "minutes": 6
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_03_control_guardianSucceeds",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_03_ownerOrGuardianOnly",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_04_idleGate",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_05_deployedWiringImmutable",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_05_wiringOnce",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_05_wiringOwnerOnly",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_08_removeUnderlyingReverts",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_08_underlyingStaysWhitelisted",
+      "tier": "slow",
+      "minutes": 6
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_13_addOrionVaultGated",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_13_control_rolesSucceed",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgHalmosTest",
+      "function": "check_CFG_13_lifecycleCallbacksGated",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgRegistryHalmosTest",
+      "function": "check_CFG_06_setMaxOrionVaults",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgRegistryHalmosTest",
+      "function": "check_CFG_06_vaultCap",
+      "tier": "fast",
+      "minutes": 1.4
+    },
+    {
+      "contract": "CfgRegistryHalmosTest",
+      "function": "check_CFG_07_registryConsistency",
+      "tier": "slow",
+      "minutes": 6
+    },
+    {
+      "contract": "CfgRegistryHalmosTest",
+      "function": "check_CFG_09_twoStepRemoval",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgRegistryHalmosTest",
+      "function": "check_CFG_10_removeManagerAtomic",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgRegistryHalmosTest",
+      "function": "check_CFG_11_removeOrionVault",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgRegistryHalmosTest",
+      "function": "check_CFG_12_control_acceptSucceeds",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "CfgRegistryHalmosTest",
+      "function": "check_CFG_12_twoStepOwnership",
+      "tier": "fast",
+      "minutes": 1.1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_01_inputBinding",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_01_replayAcrossEpochs",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_02_outputBinding",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_03_proofCheck",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_04_legFailureRederives",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_04_otherCallsKeepCommitment",
+      "tier": "fast",
+      "minutes": 1.7
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_04_performUpkeepWrites",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_05_assetLeafInjective",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_05_commitmentStructure",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_05_foldsInjective",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_05_leafInjective",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_05_protocolStateInjective",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_06_otherCallsKeepSnapshot",
+      "tier": "slow",
+      "minutes": 2.4
+    },
+    {
+      "contract": "ComHalmosTest",
+      "function": "check_COM_06_slippageOutsideCommitment",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "FeeHalmosTest",
+      "function": "check_FEE_01_vaultCooldown",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "FeeHalmosTest",
+      "function": "check_FEE_02_protocolCooldown",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "FeeHalmosTest",
+      "function": "check_FEE_03_creationBound",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "FeeHalmosTest",
+      "function": "check_FEE_03_rateBound",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "FeeHalmosTest",
+      "function": "check_FEE_04_protocolMax",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "FeeHalmosTest",
+      "function": "check_FEE_06_accrueAndClaim",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoAccountingHalmosTest",
+      "function": "check_CUS_08_legEntryAccounting",
+      "tier": "fast",
+      "minutes": 1.6
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_01_solvencyAtRest",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_02_legOutflowBounded",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_02_outflowDecommissionedVault",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_02_outflowOtherCallers",
+      "tier": "fast",
+      "minutes": 1.5
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_02_outflowOthersWithDecommissionedVault",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_02_outflowOwner",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_02_outflowRegistry",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_02_outflowVault",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_03_entrypointArithmetic",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_04_callToLo",
+      "tier": "slow",
+      "minutes": 15
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_04_callToVault0",
+      "tier": "slow",
+      "minutes": 15
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_04_callToVault1",
+      "tier": "slow",
+      "minutes": 15
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_05_commitmentSteps",
+      "tier": "slow",
+      "minutes": 21
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_05_entrypointToConfig",
+      "tier": "slow",
+      "minutes": 21
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_05_entrypointToLo",
+      "tier": "slow",
+      "minutes": 21
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_05_entrypointToVault0",
+      "tier": "slow",
+      "minutes": 21
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_05_entrypointToVault1",
+      "tier": "slow",
+      "minutes": 21
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_06_epochConservation",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_06_epochWithFill",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_06_epochWithRedeem",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyHalmosTest",
+      "function": "check_CUS_07_legTokenSolvency",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoCustodyModelHalmosTest",
+      "function": "check_CUS_01_symBufferEpoch",
+      "tier": "model",
+      "minutes": 6
+    },
+    {
+      "contract": "LoCustodyModelHalmosTest",
+      "function": "check_CUS_01_symDonationEpoch",
+      "tier": "model",
+      "minutes": 6
+    },
+    {
+      "contract": "LoCustodyModelHalmosTest",
+      "function": "check_CUS_06_epochConservationSymbolic",
+      "tier": "model",
+      "minutes": 8
+    },
+    {
+      "contract": "LoEmptyRegistryHalmosTest",
+      "function": "check_LO_08_emptyRegistry",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_FEE_07_changedOnlyThroughEntrypoints",
+      "tier": "slow",
+      "minutes": 3.5
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_FEE_07_growsOnlyAtSettlement",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_FEE_07_shrinksOnlyThroughClaim",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_02_unpause_onlyOwner",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_03_ownerOnlyEntrypoints",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_03_zeroAndRangeRejected",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_04_control_registrySucceeds",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_04_performUpkeep_gating",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_05_callbackGating",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_05_callbackGatingDecommissioned",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_06_legMidState",
+      "tier": "slow",
+      "minutes": 23
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_06_pairsAlongEpoch",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_07_phaseWrittenOnlyByPerformUpkeep",
+      "tier": "slow",
+      "minutes": 2.5
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_08_idleStartsIffDue",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_09_adminSettersFrozenWhenNotIdle",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_09_control_idleAllows",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_10_epochCounterStep",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_11_commitmentCursor",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_12_legStep",
+      "tier": "slow",
+      "minutes": 5.5
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_13_vaultOperationsWindows",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_14_epochDeltaIsolated",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_14_failureIsolation",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_15_approvalsCleared",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantAdapter_toConfig",
+      "tier": "slow",
+      "minutes": 7
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantAdapter_toLo",
+      "tier": "slow",
+      "minutes": 10
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantAdapter_toVault",
+      "tier": "slow",
+      "minutes": 24
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantPriceAdapter_toConfig",
+      "tier": "fast",
+      "minutes": 1.3
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantPriceAdapter_toLo",
+      "tier": "fast",
+      "minutes": 1.4
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantPriceAdapter_toVault",
+      "tier": "slow",
+      "minutes": 4.5
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantVault_removeSelf",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantVault_toConfig",
+      "tier": "slow",
+      "minutes": 8
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantVault_toLo",
+      "tier": "slow",
+      "minutes": 10
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_16_reentrantVault_toVault",
+      "tier": "slow",
+      "minutes": 60
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_17_changedOnlyThroughEntrypoints",
+      "tier": "slow",
+      "minutes": 3.5
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_17_depositMovesOnlyBuffer",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_17_epochSettlement",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_17_ownerWithdrawals",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_18_emptyRegistry",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_18_epochCompletion",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_19_commitmentLiveness",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_20_vaultOperationsLiveness",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_21_epochCompletesDespiteFailures",
+      "tier": "slow",
+      "minutes": 9
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_23_depositAnyPhase",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "LoPhaseMachineHalmosTest",
+      "function": "check_LO_23_depositUnblocksSettlement",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "PriceHalmosTest",
+      "function": "check_LO_24_feedFailureNeverStopsEpoch",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "PriceHalmosTest",
+      "function": "check_LO_24_lastPriceCarriesOver",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "PriceHalmosTest",
+      "function": "check_REG_03_replaceRefreshes",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "PriceHalmosTest",
+      "function": "check_REG_03_seedOnWhitelist",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "PriceHalmosTest",
+      "function": "check_REG_03_seedOnlyConfig",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ProbeHalmosTest",
+      "function": "check_LO_01_pause_onlyAdminOrGuardian",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ProbeHalmosTest",
+      "function": "check_VLT_04_requestDeposit_accounting",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "ProbeHalmosTest",
+      "function": "check_probe_performUpkeep_startAndCommit",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "SmokeHalmosTest",
+      "function": "check_CFG_01_control_ownerSucceeds",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "SmokeHalmosTest",
+      "function": "check_CFG_01_setMaxFulfillBatchSize_onlyOwner",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "SmokeHalmosTest",
+      "function": "check_harnessShape",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "UpgHalmosTest",
+      "function": "check_REG_01_control_ownerRebindsInIdle",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "UpgHalmosTest",
+      "function": "check_REG_01_noAdapterSwapOutsideIdle",
+      "tier": "fast",
+      "minutes": 1.2
+    },
+    {
+      "contract": "UpgHalmosTest",
+      "function": "check_REG_01_onlyConfig",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "UpgHalmosTest",
+      "function": "check_UPG_01_timelockSetter",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "UpgHalmosTest",
+      "function": "check_UPG_02_upgradeGate",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "UpgHalmosTest",
+      "function": "check_UPG_03_control_firstInitSucceedsOnce",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "UpgHalmosTest",
+      "function": "check_UPG_03_initialiserNeverRunsTwice",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_04_onlyRequestsIncrease",
+      "tier": "slow",
+      "minutes": 14
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_04_pendingDepositSum",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_04_requestConservation",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_09_control_rolesSucceed",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_09_loAndConfigOnly",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_10_control_rolesSucceed",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_10_managerAndStrategistOnly",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_11_control_decommissionedRedeem",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_11_syncClosed",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_12_decommissioned",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_12_limits",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_13_cancelDeposit",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltHalmosTest",
+      "function": "check_VLT_13_cancelDepositNoRequest",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_FEE_05_highWaterMark",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_01_depositSettlement",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_01_depositSettlementControl",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_01_floorFormulas",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_01_redeemSettlement",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_02_assetsRoundTrip",
+      "tier": "model",
+      "minutes": 3
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_02_lemmaCancel",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_02_lemmaFloorTimes",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_02_sharesRoundTrip",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_03_depositBatchUniform",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_03_redeemBatchUniform",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_08_decommissionedRedeem",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_08_loSetsTotal",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_18_lemmaDistribute",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_18_lemmaMonotone",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_18_lemmaSuperadditive",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_18_previewIsFloor",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_18_sumBound",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_18_sumBoundControl",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltModelHalmosTest",
+      "function": "check_VLT_18_wholeSupply",
+      "tier": "model",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_05_depositBatch",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_05_redeemBatch",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_06_escrowInvariant",
+      "tier": "fast",
+      "minutes": 1.1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_06_requestAndCancel",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_06_settlementKeepsEscrow",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_07_escrowAccounting",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_07_noClaimNoPayout",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_08_decommissionedOnlyLoChangesTotal",
+      "tier": "fast",
+      "minutes": 1.5
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_08_liveOnlyLoChangesTotal",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_13_cancelRedeem",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_14_payoutIsolation",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_15_batchSums",
+      "tier": "slow",
+      "minutes": 3.5
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_16_mintOrEscrow",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_17_holderCheckEffects",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_17_settlementLiveness",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "VltQueueHalmosTest",
+      "function": "check_VLT_19_intentValidity",
+      "tier": "fast",
+      "minutes": 1
+    }
+  ]
+}

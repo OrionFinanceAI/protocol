@@ -1440,7 +1440,8 @@
       supply: "seeded vault, 6-decimal underlying",
       figures: "totals up to 1e30",
       build: "model",
-      lemmas: "monotonicity and superadditivity of floor, proved separately and passed as instances",
+      lemmas:
+        "distributivity of multiplication and superadditivity of floor, proved separately and passed as instances",
     }
   assumes: ["external:openzeppelin-math-muldiv-correct"]
   guarantees: true
@@ -1450,6 +1451,7 @@
     - "formal/test/VltModel.halmos.t.sol::check_VLT_18_sumBound"
     - "formal/test/VltModel.halmos.t.sol::check_VLT_18_wholeSupply"
     - "formal/test/VltModel.halmos.t.sol::check_VLT_18_sumBoundControl"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_18_lemmaDistribute"
     - "formal/test/VltModel.halmos.t.sol::check_VLT_18_lemmaMonotone"
     - "formal/test/VltModel.halmos.t.sol::check_VLT_18_lemmaSuperadditive"
   existing_tests: ["test/VaultDecommissioning.test.ts"]

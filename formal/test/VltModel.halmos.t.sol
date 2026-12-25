@@ -209,11 +209,21 @@ contract VltModelHalmosTest is VltBase {
 
     /* ------------------------------- VLT-18 ------------------------------- */
 
-    /// @dev VLT-18, arithmetic lemma, proved on its own: multiplying by a factor preserves <= (written with the
-    ///      difference e = b - a, so that b * d = a * d + e * d).
+    /// @dev VLT-18, arithmetic lemma, proved on its own: multiplication distributes over addition, (a + e) * d = a * d + e * d
+    ///      (no overflow in the range). Together with e * d >= 0 this gives monotonicity of multiplication, which the
+    ///      solver cannot reliably derive by itself.
+    function check_VLT_18_lemmaDistribute(uint256 a, uint256 e, uint256 d) public {
+        hevm.assume(_isModelBuild());
+        hevm.assume(a <= MAX && e <= MAX && d <= MAX);
+        assert((a + e) * d == a * d + e * d);
+    }
+
+    /// @dev VLT-18, arithmetic lemma: multiplication preserves <=, a * d <= (a + e) * d. Proved from the distributivity lemma
+    ///      above (given as an assumption instance) and e * d >= 0.
     function check_VLT_18_lemmaMonotone(uint256 a, uint256 e, uint256 d) public {
         hevm.assume(_isModelBuild());
         hevm.assume(a <= MAX && e <= MAX && d <= MAX);
+        hevm.assume((a + e) * d == a * d + e * d); // lemma check_VLT_18_lemmaDistribute
         assert(a * d <= (a + e) * d);
     }
 
@@ -236,7 +246,7 @@ contract VltModelHalmosTest is VltBase {
 
     /// @dev VLT-18, the arithmetic: for holdings s1 + s2 <= S (the seeded vault's supply), floor(s1 * d / n) + floor(s2 * d / n) <= d - 1 with
     ///      d = T + 1 and n = S + V > S, i.e. the previewRedeem values add up to at most T. The solver gets the lemmas
-    ///      check_VLT_18_lemmaSuperadditive and check_VLT_18_lemmaMonotone as instances; the rest (division by the
+    ///      check_VLT_18_lemmaSuperadditive and check_VLT_18_lemmaDistribute as instances; the rest (division by the
     ///      constant n, floor(S * d / n) < d for S < n) it decides itself.
     function check_VLT_18_sumBound(uint256 s1, uint256 s2, uint256 total) public {
         hevm.assume(_isModelBuild());
@@ -247,7 +257,7 @@ contract VltModelHalmosTest is VltBase {
         uint256 q1 = (s1 * d) / n;
         uint256 q2 = (s2 * d) / n;
         hevm.assume(q1 + q2 <= ((s1 + s2) * d) / n); // lemma check_VLT_18_lemmaSuperadditive
-        hevm.assume((s1 + s2) * d <= supply * d); // lemma check_VLT_18_lemmaMonotone
+        hevm.assume((s1 + s2) * d <= supply * d); // lemma check_VLT_18_lemmaMonotone, s1 + s2 <= S
         assert(q1 + q2 <= total);
     }
 

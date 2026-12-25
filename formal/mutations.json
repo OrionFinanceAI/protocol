@@ -1,0 +1,1517 @@
+{
+  "_comment": "Planted contract mutations. Each proof listed in `tests` must FAIL on the mutated contract (`formal/scripts/mutate.py`). `old` is replaced once, at its first occurrence. `build` is `model` for the proofs that need the mulDiv model.",
+  "mutants": [
+    {
+      "id": "M1_no_whenNotPaused",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "external onlyAuthorizedTrigger nonReentrant whenNotPaused {",
+      "new": "external onlyAuthorizedTrigger nonReentrant {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_04_performUpkeep_gating"
+        }
+      ]
+    },
+    {
+      "id": "M2_counter_twice",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "                ++epochCounter;",
+      "new": "                ++epochCounter;\n                ++epochCounter;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_10"
+        }
+      ]
+    },
+    {
+      "id": "M3_pvo_no_index_advance",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        uint16 i1 = i0 + minibatchSize;\n        ++currentMinibatchIndex;",
+      "new": "        uint16 i1 = i0 + minibatchSize;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_13"
+        }
+      ]
+    },
+    {
+      "id": "M4_buy_approval_not_cleared",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        uint256 executionUnderlyingAmount = adapter.buy(asset, sharesAmount);\n\n        // Clean up approval\n        IERC20(underlyingAsset).forceApprove(address(adapter), 0);",
+      "new": "        uint256 executionUnderlyingAmount = adapter.buy(asset, sharesAmount);",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_15"
+        }
+      ]
+    },
+    {
+      "id": "M5_minibatch_not_idle_gated",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        if (_minibatchSize == 0) revert ErrorsLib.InvalidArguments();\n        if (!config.isSystemIdle()) revert ErrorsLib.SystemNotIdle();",
+      "new": "        if (_minibatchSize == 0) revert ErrorsLib.InvalidArguments();",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_09_admin"
+        }
+      ]
+    },
+    {
+      "id": "M6_failed_not_cleared",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "                delete _failedEpochTokens;\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_18"
+        }
+      ]
+    },
+    {
+      "id": "M7_unpause_guardian",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "function unpause() external onlyAdmin {",
+      "new": "function unpause() external onlyAdminOrGuardian {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_02"
+        }
+      ]
+    },
+    {
+      "id": "M8_commit_seal_early",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        if (i1 == vaultCount) {\n            address[] memory assets",
+      "new": "        if (i1 >= vaultCount - 1) {\n            address[] memory assets",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_19"
+        }
+      ]
+    },
+    {
+      "id": "M9_phase_write_in_callback",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "    function setSlippageTolerance(uint256 _slippageTolerance) external onlyAdmin {",
+      "new": "    function setSlippageTolerance(uint256 _slippageTolerance) external onlyAdmin {\n        if (_slippageTolerance == 7) currentPhase = LiquidityUpkeepPhase.Idle;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_07"
+        }
+      ]
+    },
+    {
+      "id": "B9_withdraw_open",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        if (!config.isDecommissionedVault(msg.sender)) revert ErrorsLib.NotAuthorized();\n\n        IERC20(underlyingAsset).safeTransfer(receiver",
+      "new": "        IERC20(underlyingAsset).safeTransfer(receiver",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_02_outflowOthersWithDecommissionedVault"
+        }
+      ]
+    },
+    {
+      "id": "B1_deposit_plus_one",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "_updateBufferAmount(amount.toInt256());",
+      "new": "_updateBufferAmount(amount.toInt256() + 1);",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_03_entrypointArithmetic"
+        }
+      ]
+    },
+    {
+      "id": "B2_withdraw_not_debited",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        _updateBufferAmount(-(amount.toInt256()));\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_03_entrypointArithmetic"
+        }
+      ]
+    },
+    {
+      "id": "B3_return_funds_open",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        if (!config.isOrionVault(msg.sender) && !config.isDecommissionedVault(msg.sender)) {\n            revert ErrorsLib.NotAuthorized();\n        }\n        IERC20(underlyingAsset).safeTransfer(user, amount);",
+      "new": "        IERC20(underlyingAsset).safeTransfer(user, amount);",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_02_outflowOtherCallers"
+        }
+      ]
+    },
+    {
+      "id": "B4_approval_cap_plus_one",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "IERC20(underlyingAsset).forceApprove(address(adapter), maxWithSlippage);",
+      "new": "IERC20(underlyingAsset).forceApprove(address(adapter), maxWithSlippage + 1);",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_02_legOutflowBounded"
+        }
+      ]
+    },
+    {
+      "id": "B5_claim_fees_not_debited",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        pendingProtocolFees -= amount;\n\n        IERC20(underlyingAsset).safeTransfer(msg.sender, amount);",
+      "new": "        IERC20(underlyingAsset).safeTransfer(msg.sender, amount);",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_05_entrypointToLo"
+        }
+      ]
+    },
+    {
+      "id": "B6_variation_twice",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        _updateBufferAmount(bufferVariation);\n",
+      "new": "        _updateBufferAmount(bufferVariation);\n        _updateBufferAmount(bufferVariation);\n",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_06_epochConservation"
+        }
+      ]
+    },
+    {
+      "id": "B7_vault_fees_not_accrued",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        pendingVaultFees += totalFee;\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_06_epochConservation"
+        }
+      ]
+    },
+    {
+      "id": "B8_fill_delta_dropped",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        _updateBufferAmount(_epochDeltaAmount);\n        _epochDeltaAmount = 0;",
+      "new": "        _epochDeltaAmount = 0;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_06_epochWithFill"
+        }
+      ]
+    },
+    {
+      "id": "A1_sell_sign",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "_epochDeltaAmount += int256(executionUnderlyingAmount.toInt256() - estimatedUnderlyingAmount.toInt256());",
+      "new": "_epochDeltaAmount += int256(estimatedUnderlyingAmount.toInt256() - executionUnderlyingAmount.toInt256());",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoAccountingHalmosTest",
+          "function": "check_CUS_08_legEntryAccounting"
+        }
+      ]
+    },
+    {
+      "id": "A2_buy_sign",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "_epochDeltaAmount += int256(estimatedUnderlyingAmount.toInt256() - executionUnderlyingAmount.toInt256());",
+      "new": "_epochDeltaAmount += int256(executionUnderlyingAmount.toInt256() - estimatedUnderlyingAmount.toInt256());",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoAccountingHalmosTest",
+          "function": "check_CUS_08_legEntryAccounting"
+        }
+      ]
+    },
+    {
+      "id": "A3_delta_twice",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        _updateBufferAmount(_epochDeltaAmount);\n        _epochDeltaAmount = 0;",
+      "new": "        _updateBufferAmount(_epochDeltaAmount);\n        _updateBufferAmount(_epochDeltaAmount);\n        _epochDeltaAmount = 0;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoAccountingHalmosTest",
+          "function": "check_CUS_08_legEntryAccounting"
+        }
+      ]
+    },
+    {
+      "id": "A4_failed_contributes",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        _failedEpochTokens.push(token);\n        _currentEpoch",
+      "new": "        _failedEpochTokens.push(token);\n        _epochDeltaAmount += 1;\n        _currentEpoch",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoAccountingHalmosTest",
+          "function": "check_CUS_08_legEntryAccounting"
+        }
+      ]
+    },
+    {
+      "id": "K1_fold_order_swapped",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "_partialVaultsHash = keccak256(abi.encode(_partialVaultsHash, vaultLeaf));",
+      "new": "_partialVaultsHash = keccak256(abi.encode(vaultLeaf, _partialVaultsHash));",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_11_commitmentCursor"
+        }
+      ]
+    },
+    {
+      "id": "V1_no_escrow_on_failed_payout",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        } catch {\n            _pendingUnderlyingClaims.byUser[user] += underlyingAmount;",
+      "new": "        } catch {\n            revert(\"recipient\");\n            _pendingUnderlyingClaims.byUser[user] += underlyingAmount;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_20_vaultOperationsLiveness"
+        }
+      ]
+    },
+    {
+      "id": "V2_acl_revert_propagates",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        return success && size == 32 && answer == 1;",
+      "new": "        require(success);\n        return size == 32 && answer == 1;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_20_vaultOperationsLiveness"
+        }
+      ]
+    },
+    {
+      "id": "S1_fees_applied_twice",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        pendingProtocolFees += epochProtocolFees;",
+      "new": "        pendingProtocolFees += 2 * epochProtocolFees;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_17_epochSettlement"
+        }
+      ]
+    },
+    {
+      "id": "S2_deposit_off_by_one",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "_updateBufferAmount(amount.toInt256());",
+      "new": "_updateBufferAmount(amount.toInt256() + 1);",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_17_depositMovesOnlyBuffer"
+        }
+      ]
+    },
+    {
+      "id": "S3_withdraw_any_phase",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        if (currentPhase != LiquidityUpkeepPhase.Idle) revert ErrorsLib.SystemNotIdle();\n\n        // Safety check",
+      "new": "        // Safety check",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_17_ownerWithdrawals"
+        }
+      ]
+    },
+    {
+      "id": "S4_claim_not_debited",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        pendingProtocolFees -= amount;\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_17_ownerWithdrawals"
+        }
+      ]
+    },
+    {
+      "id": "D1_deposit_no_nonReentrant_adapter",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "function depositLiquidity(uint256 amount) external nonReentrant {",
+      "new": "function depositLiquidity(uint256 amount) external {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_16_reentrantAdapter_toLo"
+        }
+      ]
+    },
+    {
+      "id": "L1_failure_leaks_delta",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        _failedEpochTokens.push(token);\n        _currentEpoch",
+      "new": "        _failedEpochTokens.push(token);\n        _epochDeltaAmount += 1;\n        _currentEpoch",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_14_epochDeltaIsolated"
+        }
+      ]
+    },
+    {
+      "id": "W1_withdraw_registered_vault",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "if (!config.isDecommissionedVault(msg.sender)) revert ErrorsLib.NotAuthorized();\n\n        IERC20(underlyingAsset).safeTransfer(receiver",
+      "new": "if (!config.isDecommissionedVault(msg.sender) && !config.isOrionVault(msg.sender)) revert ErrorsLib.NotAuthorized();\n\n        IERC20(underlyingAsset).safeTransfer(receiver",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_05_callbackGatingDecommissioned"
+        }
+      ]
+    },
+    {
+      "id": "E1_empty_no_reschedule",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        if (_currentEpoch.vaultsEpoch.length == 0) {\n            _nextUpdateTime = block.timestamp + epochDuration;\n            return;",
+      "new": "        if (_currentEpoch.vaultsEpoch.length == 0) {\n            return;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_18_emptyRegistry"
+        }
+      ]
+    },
+    {
+      "id": "E2_empty_no_reschedule_fresh",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        if (_currentEpoch.vaultsEpoch.length == 0) {\n            _nextUpdateTime = block.timestamp + epochDuration;\n            return;",
+      "new": "        if (_currentEpoch.vaultsEpoch.length == 0) {\n            return;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoEmptyRegistryHalmosTest",
+          "function": "check_LO_08_emptyRegistry"
+        }
+      ]
+    },
+    {
+      "id": "C1_removeVault_no_idle",
+      "file": "contracts/OrionConfig.sol",
+      "old": "    function removeOrionVault(address vault) external {\n        if (!isSystemIdle()) revert ErrorsLib.SystemNotIdle();\n",
+      "new": "    function removeOrionVault(address vault) external {\n",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_16_reentrantVault_removeSelf"
+        }
+      ]
+    },
+    {
+      "id": "D1_deposit_no_nonReentrant",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "function depositLiquidity(uint256 amount) external nonReentrant {",
+      "new": "function depositLiquidity(uint256 amount) external {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoPhaseMachineHalmosTest",
+          "function": "check_LO_16_reentrantAdapter_toLo"
+        }
+      ]
+    },
+    {
+      "id": "X1_cancel_overpays",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "liquidityOrchestrator.returnDepositFunds(msg.sender, amount);",
+      "new": "liquidityOrchestrator.returnDepositFunds(msg.sender, amount + 1);",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "LoCustodyHalmosTest",
+          "function": "check_CUS_04_callToVault0"
+        }
+      ]
+    },
+    {
+      "id": "M1_cfg02_setMaxFulfill_noOwner",
+      "file": "contracts/OrionConfig.sol",
+      "old": "function setMaxFulfillBatchSize(uint256 size) external onlyOwner {",
+      "new": "function setMaxFulfillBatchSize(uint256 size) external {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_02_ownerOnlyEntrypoints"
+        }
+      ]
+    },
+    {
+      "id": "M2_upg01_timelockOwnerBypass",
+      "file": "contracts/OrionConfig.sol",
+      "old": "            if (msg.sender != upgradeTimelock) revert ErrorsLib.NotAuthorized();\n        }\n        if (newTimelock == address(0))",
+      "new": "            if (msg.sender != upgradeTimelock && msg.sender != owner()) revert ErrorsLib.NotAuthorized();\n        }\n        if (newTimelock == address(0))",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "UpgHalmosTest",
+          "function": "check_UPG_01_timelockSetter"
+        }
+      ]
+    },
+    {
+      "id": "M3_cfg03_minRedeem_open",
+      "file": "contracts/OrionConfig.sol",
+      "old": "function setMinRedeemAmount(uint256 amount) external onlyAdminOrGuardian {",
+      "new": "function setMinRedeemAmount(uint256 amount) external {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_03_ownerOrGuardianOnly"
+        }
+      ]
+    },
+    {
+      "id": "M4_cfg04_noIdleCheck",
+      "file": "contracts/OrionConfig.sol",
+      "old": "function setMaxFulfillBatchSize(uint256 size) external onlyOwner {\n        if (!isSystemIdle()) revert ErrorsLib.SystemNotIdle();\n",
+      "new": "function setMaxFulfillBatchSize(uint256 size) external onlyOwner {\n",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_04_idleGate"
+        }
+      ]
+    },
+    {
+      "id": "M5_cfg05_registryRewire",
+      "file": "contracts/OrionConfig.sol",
+      "old": "        if (priceAdapterRegistry != address(0)) revert ErrorsLib.AlreadyRegistered();\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_05_deployedWiringImmutable"
+        },
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_05_wiringOnce"
+        }
+      ]
+    },
+    {
+      "id": "M6a_cfg06_capOffByOne",
+      "file": "contracts/OrionConfig.sol",
+      "old": "if (this.orionVaultsLength() + 1 > maxOrionVaults) {",
+      "new": "if (this.orionVaultsLength() + 1 > maxOrionVaults + 1) {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgRegistryHalmosTest",
+          "function": "check_CFG_06_vaultCap"
+        }
+      ]
+    },
+    {
+      "id": "M6b_cfg06_setMaxBelowLength",
+      "file": "contracts/OrionConfig.sol",
+      "old": "        if (newMax < this.orionVaultsLength()) revert ErrorsLib.InvalidArguments();\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgRegistryHalmosTest",
+          "function": "check_CFG_06_setMaxOrionVaults"
+        }
+      ]
+    },
+    {
+      "id": "M7_cfg07_progressNotCleared",
+      "file": "contracts/OrionConfig.sol",
+      "old": "        decommissioningInProgressVaults.remove(vault);\n\n        // Add to decommissioned",
+      "new": "\n        // Add to decommissioned",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgRegistryHalmosTest",
+          "function": "check_CFG_07_registryConsistency"
+        }
+      ]
+    },
+    {
+      "id": "M8_cfg08_underlyingRemovable",
+      "file": "contracts/OrionConfig.sol",
+      "old": "        if (asset == address(underlyingAsset)) revert ErrorsLib.InvalidArguments();\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_08_removeUnderlyingReverts"
+        },
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_08_underlyingStaysWhitelisted"
+        }
+      ]
+    },
+    {
+      "id": "M9_cfg09_failedIgnored",
+      "file": "contracts/OrionConfig.sol",
+      "old": "                    failedThisEpoch = true;",
+      "new": "                    failedThisEpoch = false;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgRegistryHalmosTest",
+          "function": "check_CFG_09_twoStepRemoval"
+        }
+      ]
+    },
+    {
+      "id": "M10_cfg10_managerVaultsNotMarked",
+      "file": "contracts/OrionConfig.sol",
+      "old": "                decommissioningInProgressVaults.add(vault);\n                IOrionVault(vault).overrideIntentForDecommissioning();",
+      "new": "                IOrionVault(vault).overrideIntentForDecommissioning();",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgRegistryHalmosTest",
+          "function": "check_CFG_10_removeManagerAtomic"
+        }
+      ]
+    },
+    {
+      "id": "M11_cfg11_anyoneRemoves",
+      "file": "contracts/OrionConfig.sol",
+      "old": "if (msg.sender != owner() && msg.sender != vaultManager) {",
+      "new": "if (false) {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgRegistryHalmosTest",
+          "function": "check_CFG_11_removeOrionVault"
+        }
+      ]
+    },
+    {
+      "id": "M12_cfg12_backdoorOwner",
+      "file": "contracts/OrionConfig.sol",
+      "old": "    /// @inheritdoc IOrionConfig\n    function setHpkePublicKey",
+      "new": "    function takeOwnership(address o) external {\n        _transferOwnership(o);\n    }\n\n    /// @inheritdoc IOrionConfig\n    function setHpkePublicKey",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgRegistryHalmosTest",
+          "function": "check_CFG_12_twoStepOwnership"
+        }
+      ]
+    },
+    {
+      "id": "M13a_cfg13_addVaultOpen",
+      "file": "contracts/OrionConfig.sol",
+      "old": "if (msg.sender != transparentVaultFactory && msg.sender != encryptedVaultFactory) {",
+      "new": "if (false) {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_13_addOrionVaultGated"
+        }
+      ]
+    },
+    {
+      "id": "M13b_cfg13_lifecycleOpen",
+      "file": "contracts/OrionConfig.sol",
+      "old": "if (msg.sender != liquidityOrchestrator) revert ErrorsLib.NotAuthorized();",
+      "new": "if (false) revert ErrorsLib.NotAuthorized();",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_13_lifecycleCallbacksGated"
+        }
+      ]
+    },
+    {
+      "id": "M19_cfg05_wiringOpen",
+      "file": "contracts/OrionConfig.sol",
+      "old": "function setLiquidityOrchestrator(address orchestrator) external onlyOwner {",
+      "new": "function setLiquidityOrchestrator(address orchestrator) external {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_05_wiringOwnerOnly"
+        }
+      ]
+    },
+    {
+      "id": "M14_reg01_setAdapterOpen",
+      "file": "contracts/PriceAdapterRegistry.sol",
+      "old": "function setPriceAdapter(address asset, IPriceAdapter adapter) external onlyConfig {",
+      "new": "function setPriceAdapter(address asset, IPriceAdapter adapter) external {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "UpgHalmosTest",
+          "function": "check_REG_01_onlyConfig"
+        }
+      ]
+    },
+    {
+      "id": "M15_reg01_addAssetAnyPhase",
+      "file": "contracts/OrionConfig.sol",
+      "old": "function addWhitelistedAsset(address asset, address priceAdapter, address executionAdapter) external onlyOwner {\n        if (!isSystemIdle()) revert ErrorsLib.SystemNotIdle();\n",
+      "new": "function addWhitelistedAsset(address asset, address priceAdapter, address executionAdapter) external onlyOwner {\n",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "UpgHalmosTest",
+          "function": "check_REG_01_noAdapterSwapOutsideIdle"
+        }
+      ]
+    },
+    {
+      "id": "M16_unprivileged_timelockOpen",
+      "file": "contracts/OrionConfig.sol",
+      "old": "            if (msg.sender != owner()) revert ErrorsLib.NotAuthorized();\n        } else {\n            if (msg.sender != upgradeTimelock)",
+      "new": "            if (false) revert ErrorsLib.NotAuthorized();\n        } else {\n            if (msg.sender != upgradeTimelock)",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "CfgHalmosTest",
+          "function": "check_CFG_02_unprivileged"
+        }
+      ]
+    },
+    {
+      "id": "M17_upg02_authorizeOpen",
+      "file": "contracts/OrionConfig.sol",
+      "old": "        } else {\n            if (msg.sender != owner()) revert ErrorsLib.NotAuthorized();\n        }\n    }\n\n    /// @dev Storage gap",
+      "new": "        } else {}\n    }\n\n    /// @dev Storage gap",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "UpgHalmosTest",
+          "function": "check_UPG_02_upgradeGate"
+        }
+      ]
+    },
+    {
+      "id": "M18_upg03_implInitializable",
+      "file": "contracts/PriceAdapterRegistry.sol",
+      "old": "        _disableInitializers();\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "UpgHalmosTest",
+          "function": "check_UPG_03_initialiserNeverRunsTwice"
+        }
+      ]
+    },
+    {
+      "id": "C1_inputCheckRemoved",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        if (publicValues.inputCommitment != _currentEpoch.epochStateCommitment) {\n            revert ErrorsLib.CommitmentMismatch(publicValues.inputCommitment, _currentEpoch.epochStateCommitment);\n        }\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_01_inputBinding"
+        },
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_01_replayAcrossEpochs"
+        }
+      ]
+    },
+    {
+      "id": "C2_outputCheckRemoved",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        if (publicValues.outputCommitment != outputCommitment) {\n            revert ErrorsLib.CommitmentMismatch(publicValues.outputCommitment, outputCommitment);\n        }\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_02_outputBinding"
+        }
+      ]
+    },
+    {
+      "id": "C3_verifierCallRemoved",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        verifier.verifyProof(vKey, _publicValues, proofBytes);\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_03_proofCheck"
+        }
+      ]
+    },
+    {
+      "id": "C4_assetsHashDropped",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "abi.encode(protocolStateHash, assetsHash, _partialVaultsHash)",
+      "new": "abi.encode(protocolStateHash, bytes32(0), _partialVaultsHash)",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_05_commitmentStructure"
+        }
+      ]
+    },
+    {
+      "id": "C5_bufferDropped",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "                bufferAmount,\n                loBal",
+      "new": "                loBal,\n                loBal",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_05_commitmentStructure"
+        }
+      ]
+    },
+    {
+      "id": "C6_legFailureNoRederive",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        _failedEpochTokens.push(token);\n        _currentEpoch.epochStateCommitment = keccak256(\n            abi.encode(_buildProtocolStateHash(), _cachedAssetsHash, _cachedVaultsHash)\n        );\n",
+      "new": "        _failedEpochTokens.push(token);\n",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_04_legFailureRederives"
+        }
+      ]
+    },
+    {
+      "id": "C7_slippageInCommitment",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "                bufferAmount,\n                loBal",
+      "new": "                bufferAmount,\n                loBal + slippageTolerance",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_05_commitmentStructure"
+        },
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_04_legFailureRederives"
+        },
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_06_slippageOutsideCommitment"
+        }
+      ]
+    },
+    {
+      "id": "C8_leafDropsHwm",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "                    feeModel.highWaterMark,\n                    pendingRedeemsHash",
+      "new": "                    uint256(0),\n                    pendingRedeemsHash",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_05_commitmentStructure"
+        }
+      ]
+    },
+    {
+      "id": "C9_otherCallRewritesCommitment",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        slippageTolerance = _slippageTolerance;\n        emit EventsLib.SlippageToleranceUpdated",
+      "new": "        slippageTolerance = _slippageTolerance;\n        _currentEpoch.epochStateCommitment = bytes32(0);\n        emit EventsLib.SlippageToleranceUpdated",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_04_otherCallsKeepCommitment"
+        }
+      ]
+    },
+    {
+      "id": "C10_otherCallMovesSnapshot",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "        slippageTolerance = _slippageTolerance;\n",
+      "new": "        slippageTolerance = _slippageTolerance;\n        _currentEpoch.activeNettingFeeCoefficient = 1;\n",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_06_otherCallsKeepSnapshot"
+        }
+      ]
+    },
+    {
+      "id": "C11_performUpkeepNoWrite",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "            _currentEpoch.epochStateCommitment = keccak256(\n                abi.encode(protocolStateHash, assetsHash, _partialVaultsHash)\n            );\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "ComHalmosTest",
+          "function": "check_COM_04_performUpkeepWrites"
+        }
+      ]
+    },
+    {
+      "id": "P1_noTryCatch",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "            try registry.getPrice(assets[i]) returns (uint256 price) {\n                _currentEpoch.pricesEpoch[assets[i]] = price;\n            } catch {\n                emit EventsLib.StalePriceUsed(assets[i], _currentEpoch.pricesEpoch[assets[i]]);\n            }\n",
+      "new": "            _currentEpoch.pricesEpoch[assets[i]] = registry.getPrice(assets[i]);\n",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "PriceHalmosTest",
+          "function": "check_LO_24_feedFailureNeverStopsEpoch"
+        }
+      ]
+    },
+    {
+      "id": "P2_noSeed",
+      "file": "contracts/OrionConfig.sol",
+      "old": "        ILiquidityOrchestrator(liquidityOrchestrator).seedPrice(asset);\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "PriceHalmosTest",
+          "function": "check_REG_03_seedOnWhitelist"
+        },
+        {
+          "contract": "PriceHalmosTest",
+          "function": "check_LO_24_feedFailureNeverStopsEpoch"
+        }
+      ]
+    },
+    {
+      "id": "P3_seedOpen",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "function seedPrice(address asset) external onlyConfig {",
+      "new": "function seedPrice(address asset) external {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "PriceHalmosTest",
+          "function": "check_REG_03_seedOnlyConfig"
+        }
+      ]
+    },
+    {
+      "id": "P5_catchLosesPrice",
+      "file": "contracts/LiquidityOrchestrator.sol",
+      "old": "emit EventsLib.StalePriceUsed(assets[i], _currentEpoch.pricesEpoch[assets[i]]);",
+      "new": "emit EventsLib.StalePriceUsed(assets[i], 0);\n                _currentEpoch.pricesEpoch[assets[i]] = 0;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "PriceHalmosTest",
+          "function": "check_LO_24_feedFailureNeverStopsEpoch"
+        },
+        {
+          "contract": "PriceHalmosTest",
+          "function": "check_LO_24_lastPriceCarriesOver"
+        }
+      ]
+    },
+    {
+      "id": "V18_claimTouchesTotal",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        _pendingShareClaims.total -= shares;\n",
+      "new": "        _pendingShareClaims.total -= shares;\n        _totalAssets -= 1;\n",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_08_liveOnlyLoChangesTotal"
+        }
+      ]
+    },
+    {
+      "id": "F1_fallbackNotKept",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "oldFeeModel = activeFeeModel();",
+      "new": "oldFeeModel = feeModel;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_01_vaultCooldown"
+        }
+      ]
+    },
+    {
+      "id": "F2_vaultBoundaryOffByOne",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "if (newFeeRatesTimestamp > block.timestamp) {\n            return oldFeeModel;",
+      "new": "if (newFeeRatesTimestamp >= block.timestamp) {\n            return oldFeeModel;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_01_vaultCooldown"
+        }
+      ]
+    },
+    {
+      "id": "F3_protocolFallbackNotKept",
+      "file": "contracts/OrionConfig.sol",
+      "old": "(uint16 oldNettingFee, uint16 oldRsFee) = activeProtocolFees();",
+      "new": "(uint16 oldNettingFee, uint16 oldRsFee) = (nettingFeeCoefficient, rsFeeCoefficient);",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_02_protocolCooldown"
+        }
+      ]
+    },
+    {
+      "id": "F4_protocolBoundaryOffByOne",
+      "file": "contracts/OrionConfig.sol",
+      "old": "if (newProtocolFeeRatesTimestamp > block.timestamp) {",
+      "new": "if (newProtocolFeeRatesTimestamp >= block.timestamp) {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_02_protocolCooldown"
+        }
+      ]
+    },
+    {
+      "id": "F5_rateCapLoose",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "if (performanceFee > BASIS_POINTS_FACTOR ||",
+      "new": "if (performanceFee > BASIS_POINTS_FACTOR + 1 ||",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_03_rateBound"
+        },
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_03_creationBound"
+        }
+      ]
+    },
+    {
+      "id": "F6_rsCapLoose",
+      "file": "contracts/OrionConfig.sol",
+      "old": "_rsFeeCoefficient > 2_000",
+      "new": "_rsFeeCoefficient > 2_001",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_04_protocolMax"
+        }
+      ]
+    },
+    {
+      "id": "F7_claimNotDeducted",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        pendingVaultFees -= amount;\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_06_accrueAndClaim"
+        }
+      ]
+    },
+    {
+      "id": "F8_accrueDropsPerformance",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "pendingVaultFees += totalFee;",
+      "new": "pendingVaultFees += managementFee;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_06_accrueAndClaim"
+        }
+      ]
+    },
+    {
+      "id": "F9_claimBoundStrict",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "if (amount > pendingVaultFees) revert ErrorsLib.InsufficientAmount();",
+      "new": "if (amount >= pendingVaultFees) revert ErrorsLib.InsufficientAmount();",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "FeeHalmosTest",
+          "function": "check_FEE_06_accrueAndClaim"
+        }
+      ]
+    },
+    {
+      "id": "V1_depositBatchUnbounded",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "uint256 batchSize = Math.min(length, config.maxFulfillBatchSize());",
+      "new": "uint256 batchSize = length;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_05_depositBatch"
+        }
+      ]
+    },
+    {
+      "id": "V1b_redeemBatchUnbounded",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "uint256 batchSize = Math.min(length, config.maxFulfillBatchSize());\n\n        // Capture totalSupply snapshot to ensure consistent pricing for all users in this batch\n        uint256 snapshotTotalSupply = totalSupply();\n\n        // Collect",
+      "new": "uint256 batchSize = length;\n\n        // Capture totalSupply snapshot to ensure consistent pricing for all users in this batch\n        uint256 snapshotTotalSupply = totalSupply();\n\n        // Collect",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_05_redeemBatch"
+        }
+      ]
+    },
+    {
+      "id": "V2_noBurn",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        _burn(address(this), processedShares);\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_15_batchSums"
+        },
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_06_settlementKeepsEscrow"
+        }
+      ]
+    },
+    {
+      "id": "V3_escrowTotalMissing",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "                _pendingShareClaims.total += shares;\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_16_mintOrEscrow"
+        }
+      ]
+    },
+    {
+      "id": "V4_aclIgnored",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "            if (_holderAccessControlAllows(user)) {\n                _mint(user, shares);",
+      "new": "            if (true) {\n                _mint(user, shares);",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_16_mintOrEscrow"
+        }
+      ]
+    },
+    {
+      "id": "V5_escrowNoPull",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "            liquidityOrchestrator.transferRedemptionFunds(address(this), underlyingAmount);\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_14_payoutIsolation"
+        }
+      ]
+    },
+    {
+      "id": "V6_claimNotZeroed",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        _pendingUnderlyingClaims.byUser[msg.sender] = 0;\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_07_escrowAccounting"
+        }
+      ]
+    },
+    {
+      "id": "V7_escrowNotRecorded",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "            _pendingUnderlyingClaims.byUser[user] += underlyingAmount;\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_14_payoutIsolation"
+        }
+      ]
+    },
+    {
+      "id": "V8_liveSupplyPricing",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "                snapshotTotalSupply,\n                Math.Rounding.Floor\n            );\n\n            if (_holderAccessControlAllows(user)) {",
+      "new": "                totalSupply(),\n                Math.Rounding.Floor\n            );\n\n            if (_holderAccessControlAllows(user)) {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_05_depositBatch"
+        }
+      ]
+    },
+    {
+      "id": "V9_requestRedeemNoEscrow",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        IERC20(address(this)).safeTransferFrom(msg.sender, address(this), shares);\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_06_requestAndCancel"
+        }
+      ]
+    },
+    {
+      "id": "V10_fulfillDepositOpen",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "function fulfillDeposit(uint256 depositTotalAssets) external onlyLiquidityOrchestrator nonReentrant",
+      "new": "function fulfillDeposit(uint256 depositTotalAssets) external nonReentrant",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltHalmosTest",
+          "function": "check_VLT_09_loAndConfigOnly"
+        }
+      ]
+    },
+    {
+      "id": "V11_updateStrategistOpen",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "function updateStrategist(address newStrategist) external onlyManager {",
+      "new": "function updateStrategist(address newStrategist) external {",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltHalmosTest",
+          "function": "check_VLT_10_managerAndStrategistOnly"
+        }
+      ]
+    },
+    {
+      "id": "V12a_dupAllowed",
+      "file": "contracts/vaults/OrionTransparentVault.sol",
+      "old": "            if (!inserted) revert ErrorsLib.TokenAlreadyInOrder(token);\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_19_intentValidity"
+        }
+      ]
+    },
+    {
+      "id": "V12b_weightUnchecked",
+      "file": "contracts/vaults/OrionTransparentVault.sol",
+      "old": "        if (totalWeight != 10 ** config.strategistIntentDecimals()) revert ErrorsLib.InvalidTotalWeight();\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_19_intentValidity"
+        }
+      ]
+    },
+    {
+      "id": "V13_claimSharesNoAcl",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        if (!_holderAccessControlAllows(msg.sender)) revert ErrorsLib.ShareHoldNotAllowed();\n\n        _pendingShareClaims.byUser[msg.sender] = 0;",
+      "new": "\n        _pendingShareClaims.byUser[msg.sender] = 0;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_16_mintOrEscrow"
+        }
+      ]
+    },
+    {
+      "id": "V14_requestDepositNoAcl",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        if (!_holderAccessControlAllows(account)) revert ErrorsLib.ShareHoldNotAllowed();\n",
+      "new": "",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltQueueHalmosTest",
+          "function": "check_VLT_17_holderCheckEffects"
+        }
+      ]
+    },
+    {
+      "id": "V15_depositOpen",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        revert SynchronousCallDisabled();",
+      "new": "        return 0;",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltHalmosTest",
+          "function": "check_VLT_11_syncClosed"
+        }
+      ]
+    },
+    {
+      "id": "V16_maxDepositIgnoresPhase",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        if (!config.isSystemIdle()) return 0;\n        if (isDecommissioning",
+      "new": "        if (isDecommissioning",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltHalmosTest",
+          "function": "check_VLT_12_limits"
+        }
+      ]
+    },
+    {
+      "id": "V17_cancelRefundShort",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "liquidityOrchestrator.returnDepositFunds(msg.sender, amount);\n\n        emit DepositRequestCancelled",
+      "new": "liquidityOrchestrator.returnDepositFunds(msg.sender, amount - 1);\n\n        emit DepositRequestCancelled",
+      "build": "default",
+      "tests": [
+        {
+          "contract": "VltHalmosTest",
+          "function": "check_VLT_13_cancelDeposit"
+        }
+      ]
+    },
+    {
+      "id": "MM1_depositCeil",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "snapshotTotalSupply,\n                Math.Rounding.Floor\n            );\n\n            if (_holderAccessControlAllows(user))",
+      "new": "snapshotTotalSupply,\n                Math.Rounding.Ceil\n            );\n\n            if (_holderAccessControlAllows(user))",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_01_depositSettlement"
+        },
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_01_redeemSettlement"
+        },
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_03_depositBatchUniform"
+        }
+      ]
+    },
+    {
+      "id": "MM2_redeemCeil",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "redeemTotalAssets,\n                snapshotTotalSupply,\n                Math.Rounding.Floor",
+      "new": "redeemTotalAssets,\n                snapshotTotalSupply,\n                Math.Rounding.Ceil",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_01_depositSettlement"
+        },
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_01_redeemSettlement"
+        },
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_03_redeemBatchUniform"
+        }
+      ]
+    },
+    {
+      "id": "MM3_depositLiveSupply",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "snapshotTotalSupply,\n                Math.Rounding.Floor\n            );\n\n            if (_holderAccessControlAllows(user))",
+      "new": "totalSupply(),\n                Math.Rounding.Floor\n            );\n\n            if (_holderAccessControlAllows(user))",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_03_depositBatchUniform"
+        }
+      ]
+    },
+    {
+      "id": "MM4_redeemSupplyShrinks",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "redeemTotalAssets,\n                snapshotTotalSupply,\n                Math.Rounding.Floor",
+      "new": "redeemTotalAssets,\n                snapshotTotalSupply - processedShares,\n                Math.Rounding.Floor",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_03_redeemBatchUniform"
+        }
+      ]
+    },
+    {
+      "id": "MM5_redeemBooksOneExtra",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        _totalAssets -= assets;\n",
+      "new": "        _totalAssets -= assets + 1;\n",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_08_decommissionedRedeem"
+        }
+      ]
+    },
+    {
+      "id": "MM6_stateOffByOne",
+      "file": "contracts/vaults/OrionTransparentVault.sol",
+      "old": "        _totalAssets = newTotalAssets;\n",
+      "new": "        _totalAssets = newTotalAssets + 1;\n",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_08_loSetsTotal"
+        }
+      ]
+    },
+    {
+      "id": "MM7_oldHwmNotRaised",
+      "file": "contracts/vaults/OrionTransparentVault.sol",
+      "old": "            oldFeeModel.highWaterMark = currentSharePrice;\n",
+      "new": "",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_FEE_05_highWaterMark"
+        }
+      ]
+    },
+    {
+      "id": "MM8_hwmNotRaised",
+      "file": "contracts/vaults/OrionTransparentVault.sol",
+      "old": "            feeModel.highWaterMark = currentSharePrice;\n",
+      "new": "",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_FEE_05_highWaterMark"
+        }
+      ]
+    },
+    {
+      "id": "MM9_offsetOff",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "return SHARE_DECIMALS - underlyingDecimals;",
+      "new": "return SHARE_DECIMALS - underlyingDecimals - 1;",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_01_depositSettlement"
+        },
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_VLT_01_redeemSettlement"
+        }
+      ]
+    },
+    {
+      "id": "MM10_feeUpdateResetsHwm",
+      "file": "contracts/vaults/OrionVault.sol",
+      "old": "        feeModel.managementFee = managementFee;\n",
+      "new": "        feeModel.managementFee = managementFee;\n        feeModel.highWaterMark = 0;\n",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "VltModelHalmosTest",
+          "function": "check_FEE_05_highWaterMark"
+        }
+      ]
+    }
+  ]
+}
