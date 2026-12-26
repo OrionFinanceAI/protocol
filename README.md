@@ -52,6 +52,8 @@ For comprehensive documentation, including setup guides, API references, and dev
 
 See [`CHANGELOG.md`](./CHANGELOG.md) for release notes.
 
+The core contracts are checked with bounded symbolic execution (Halmos); the properties, assumptions and limitations are in [`formal/OVERVIEW.md`](./formal/OVERVIEW.md).
+
 Contributors: run `pnpm install` then `pnpm setup:hooks` once to enable the local git hooks (not run automatically, so
 installing this package as a dependency stays side-effect free).
 

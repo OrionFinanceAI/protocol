@@ -675,7 +675,8 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 3, call_depth: 6, phase: "all 5", leg_len: 1, minibatch: 1 }
+  bounds:
+    { vaults: 2, assets: 3, call_depth: 6, phase: "all 5", leg_len: "1 (2 in the multi-call buy proof)", minibatch: 1 }
   assumes: ["external:erc20-standard", "external:execution-adapter-reports-honestly"]
   guarantees: true
   status: proven
@@ -683,6 +684,7 @@
     - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_17_depositMovesOnlyBuffer"
     - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_17_ownerWithdrawals"
     - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_17_epochSettlement"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_17_buyMinibatchSettlement"
     - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_17_changedOnlyThroughEntrypoints"
   existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts"]
 
@@ -1063,12 +1065,22 @@
     and S the supply snapshot.
   spec_ref: "docs/vaults/OrionVault.md"
   kind: arithmetic
-  method: fuzz
-  bounds: { decimals: "6..18" }
-  assumes: []
+  method: halmos
+  bounds:
+    {
+      decimals: "6..18 (offset 0..12) for the conversions, 6 for the settlements",
+      figures: "amounts, totals and supply up to 1e30 (settlements: 1e24), every product below 2^256",
+      queue_len: 1,
+      build: "model (Math.mulDiv replaced by an exact model for products below 2^256)",
+    }
+  assumes: ["external:openzeppelin-math-muldiv-correct"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_01_floorFormulas"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_01_depositSettlement"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_01_depositSettlementControl"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_01_redeemSettlement"
   existing_tests: ["test/Accounting.test.ts", "test/OrionVaultExchangeRate.test.ts"]
 
 - id: protocol/VLT-02
@@ -1077,12 +1089,24 @@
     both legs.
   spec_ref: null
   kind: arithmetic
-  method: fuzz
-  bounds: { decimals: "6..18" }
-  assumes: ["protocol/VLT-01"]
+  method: halmos
+  bounds:
+    {
+      decimals: "6..18 (offset 0..12, concrete cases)",
+      figures: "up to 1e30, products below 2^256",
+      build: "model",
+      lemmas:
+        "floor(P/d)*d <= P and cancellation of a positive factor are proved separately and passed to the solver as
+        instances in the round-trip tests",
+    }
+  assumes: ["external:openzeppelin-math-muldiv-correct", "protocol/VLT-01"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_02_assetsRoundTrip"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_02_sharesRoundTrip"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_02_lemmaFloorTimes"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_02_lemmaCancel"
   existing_tests: ["test/OrionVaultExchangeRate.test.ts"]
 
 - id: protocol/VLT-03
@@ -1091,12 +1115,15 @@
     totalAssets argument and the supply read before the first mint/burn of that call.
   spec_ref: null
   kind: arithmetic
-  method: fuzz
-  bounds: { queue_len: 4, decimals: "6..18" }
-  assumes: []
+  method: halmos
+  bounds:
+    { vaults: 1, queue_len: 2, supply: "seeded, 3 holders", figures: "amounts and total up to 1e24", build: "model" }
+  assumes: ["external:openzeppelin-math-muldiv-correct"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_03_depositBatchUniform"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_03_redeemBatchUniform"
   existing_tests: ["test/Accounting.test.ts"]
 
 - id: protocol/VLT-04
@@ -1108,11 +1135,22 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, users: 2, queue_len: 2, call_depth: 2 }
+  bounds:
+    {
+      vaults: 1,
+      users: 3,
+      queue_len: 3,
+      call_depth: "1 symbolic vault call (any selector, any arguments)",
+      phases: "all 5",
+      payer_vs_beneficiary: "symbolic",
+    }
   assumes: ["external:erc20-standard"]
   guarantees: true
-  status: specified
-  test: "formal/test/Probe.halmos.t.sol::check_VLT_04_requestDeposit_accounting"
+  status: proven
+  test:
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_04_requestConservation"
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_04_pendingDepositSum"
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_04_onlyRequestsIncrease"
   existing_tests: ["test/TransparentVault.test.ts", "test/MinimumAmountDOS.test.ts"]
 
 - id: protocol/VLT-05
@@ -1122,11 +1160,21 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 1, users: 3, queue_len: 3, call_depth: 1 }
+  bounds:
+    {
+      vaults: 1,
+      users: 3,
+      queue_len: "1..3",
+      max_fulfill_batch_size: "1..3",
+      amounts: "concrete (5e6..7e6)",
+      total_assets: "concrete 1e6",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_05_depositBatch"
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_05_redeemBatch"
   existing_tests: ["test/BatchLimitConsistency.test.ts"]
 
 - id: protocol/VLT-06
@@ -1137,11 +1185,24 @@
   spec_ref: null
   kind: invariant
   method: halmos
-  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 3 }
+  bounds:
+    {
+      vaults: 1,
+      users: 3,
+      queue_len: 2,
+      share_claims: 1,
+      call_depth:
+        "1 symbolic vault call by a symbolic caller (not the LO, not the vault itself) from a prepared state; one
+        settlement call by the LO",
+      amounts: "symbolic for request and cancel, concrete elsewhere",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_06_escrowInvariant"
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_06_settlementKeepsEscrow"
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_06_requestAndCancel"
   existing_tests: ["test/RedemptionRecipientBlacklist.test.ts", "test/InvestorAccessControl.test.ts"]
 
 - id: protocol/VLT-07
@@ -1151,11 +1212,21 @@
   spec_ref: null
   kind: invariant
   method: halmos
-  bounds: { vaults: 1, users: 2, call_depth: 3 }
+  bounds:
+    {
+      vaults: 1,
+      users: 3,
+      queue_len: 3,
+      denylist: "all 8 combinations",
+      call_depth: "1 settlement + 1 claim per user",
+      total_assets: "concrete 1e6",
+    }
   assumes: ["external:erc20-standard"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_07_escrowAccounting"
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_07_noClaimNoPayout"
   existing_tests: ["test/RedemptionRecipientBlacklist.test.ts"]
 
 - id: protocol/VLT-08
@@ -1165,11 +1236,24 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, call_depth: 1 }
-  assumes: []
+  bounds:
+    {
+      vaults: 1,
+      call_depth:
+        "1 symbolic vault call (any selector and arguments) by a symbolic caller other than the LO, on a live and on a
+        decommissioned vault (redeem aside); symbolic totals and shares for the LO and redeem paths in the model build",
+      total_assets: "up to 1e30 (model tests)",
+    }
+  assumes: ["external:openzeppelin-math-muldiv-correct"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_08_liveOnlyLoChangesTotal"
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_08_decommissionedOnlyLoChangesTotal"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_08_loSetsTotal"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_08_decommissionedRedeem"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_08_decommissionedRedeemControl"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_08_lemmaPayoutBound"
   existing_tests: ["test/OrionConfigVault.test.ts", "test/VaultDecommissioning.test.ts"]
 
 - id: protocol/VLT-09
@@ -1179,11 +1263,20 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, call_depth: 1 }
+  bounds:
+    {
+      vaults: 1,
+      call_depth: 1,
+      phase: "all 5",
+      callers: "symbolic, not address(0)",
+      arguments: "symbolic (updateVaultState total concrete 5e6)",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_09_loAndConfigOnly"
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_09_control_rolesSucceed"
   existing_tests: ["test/OrionVaultConfigOrchestratorBranches.test.ts"]
 
 - id: protocol/VLT-10
@@ -1193,11 +1286,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, call_depth: 1 }
+  bounds: { vaults: 1, call_depth: 1, phase: "all 5", callers: "symbolic, not address(0)", arguments: "symbolic" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_10_managerAndStrategistOnly"
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_10_control_rolesSucceed"
   existing_tests: ["test/TransparentVault.test.ts", "test/InvestorAccessControl.test.ts"]
 
 - id: protocol/VLT-11
@@ -1207,11 +1302,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, call_depth: 1 }
+  bounds: { vaults: 1, call_depth: 1, phase: "all 5", callers: "symbolic, not address(0)", arguments: "symbolic" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_11_syncClosed"
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_11_control_decommissionedRedeem"
   existing_tests: ["test/TransparentVault.test.ts"]
 
 - id: protocol/VLT-12
@@ -1221,11 +1318,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, call_depth: 1, phase: "all 5" }
+  bounds: { vaults: 1, call_depth: 1, phase: "all 5", decommissioning: "both", accounts: "symbolic" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_12_limits"
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_12_decommissioned"
   existing_tests: ["test/OrionVaultConfigOrchestratorBranches.test.ts"]
 
 - id: protocol/VLT-13
@@ -1236,11 +1335,22 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 2 }
+  bounds:
+    {
+      vaults: 1,
+      users: 2,
+      queue_len: 2,
+      call_depth: 1,
+      phase: "all 5",
+      amounts: "symbolic (deposits up to 2e30, shares symbolic)",
+    }
   assumes: ["external:erc20-standard"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_13_cancelDeposit"
+    - "formal/test/Vlt.halmos.t.sol::check_VLT_13_cancelDepositNoRequest"
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_13_cancelRedeem"
   existing_tests: ["test/MinimumAmountDOS.test.ts"]
 
 - id: protocol/VLT-14
@@ -1251,11 +1361,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 1 }
+  bounds:
+    { vaults: 1, users: 3, queue_len: 3, denylist: "all 8 combinations", call_depth: 1, total_assets: "concrete 1e6" }
   assumes: ["external:erc20-standard"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_14_payoutIsolation"
   existing_tests: ["test/RedemptionRecipientBlacklist.test.ts"]
 
 - id: protocol/VLT-15
@@ -1265,11 +1377,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 1 }
+  bounds: { vaults: 1, users: 3, queue_len: "1..3", k: "0..4", max_fulfill_batch_size: "1..3", amounts: "concrete" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_15_batchSums"
   existing_tests: ["test/BatchLimitConsistency.test.ts"]
 
 - id: protocol/VLT-16
@@ -1280,11 +1393,19 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 1 }
+  bounds:
+    {
+      vaults: 1,
+      users: 3,
+      queue_len: "1..3",
+      holder_acl_modes: "all 6 (allow, deny, revert, empty, oversized, non-boolean)",
+      total_assets: "concrete 1e6",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_16_mintOrEscrow"
   existing_tests: ["test/InvestorAccessControl.test.ts"]
 
 # Tracked in #306
@@ -1300,11 +1421,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 1, users: 2, queue_len: 2, call_depth: 1 }
+  bounds: { vaults: 1, users: 3, queue_len: "1..3", holder_acl_modes: "all 6", call_depth: 1 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_17_settlementLiveness"
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_17_holderCheckEffects"
   existing_tests: ["test/HolderAccessControlLiveness.test.ts", "test/InvestorAccessControl.test.ts"]
 
 - id: protocol/VLT-18
@@ -1314,12 +1437,27 @@
     or exceed what the vault holds.
   spec_ref: null
   kind: arithmetic
-  method: fuzz
-  bounds: { holders: 4, decimals: "6..18" }
-  assumes: ["protocol/VLT-01"]
+  method: halmos
+  bounds:
+    {
+      holders: "2 (sumBound; k holders follow by induction on the superadditivity lemma) plus the whole supply",
+      supply: "seeded vault, 6-decimal underlying",
+      figures: "totals up to 1e30",
+      build: "model",
+      lemmas:
+        "distributivity of multiplication and superadditivity of floor, proved separately and passed as instances",
+    }
+  assumes: ["external:openzeppelin-math-muldiv-correct"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_18_previewIsFloor"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_18_sumBound"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_18_wholeSupply"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_18_sumBoundControl"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_18_lemmaDistribute"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_18_lemmaMonotone"
+    - "formal/test/VltModel.halmos.t.sol::check_VLT_18_lemmaSuperadditive"
   existing_tests: ["test/VaultDecommissioning.test.ts"]
 
 - id: protocol/VLT-19
@@ -1329,11 +1467,13 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 1, assets: 2, intent_len: 2, call_depth: 1 }
+  bounds:
+    { vaults: 1, assets: "3 whitelisted + 1 other", intent_len: "0..2", weights: "symbolic uint32", call_depth: 1 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltQueue.halmos.t.sol::check_VLT_19_intentValidity"
   existing_tests: ["test/TransparentVault.test.ts"]
 
 - id: protocol/FEE-01
@@ -1344,11 +1484,12 @@
   spec_ref: "docs/vaults/OrionVault.md"
   kind: rule
   method: halmos
-  bounds: { vaults: 1, call_depth: 2 }
+  bounds: { vaults: 1, call_depth: 2, time: "symbolic cooldown, gaps and reads below 2^64", updates: 2 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Fee.halmos.t.sol::check_FEE_01_vaultCooldown"
   existing_tests: ["test/FeeCooldown.test.ts"]
 
 - id: protocol/FEE-02
@@ -1358,11 +1499,12 @@
   spec_ref: "docs/OrionConfig.md"
   kind: rule
   method: halmos
-  bounds: { call_depth: 2 }
+  bounds: { call_depth: 2, time: "symbolic cooldown, gaps and reads below 2^64", updates: 2 }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Fee.halmos.t.sol::check_FEE_02_protocolCooldown"
   existing_tests: ["test/FeeCooldown.test.ts"]
 
 # Tracked in #307
@@ -1373,11 +1515,14 @@
   spec_ref: null
   kind: invariant
   method: halmos
-  bounds: { vaults: 1, call_depth: 2 }
+  bounds:
+    { vaults: 1, call_depth: 1, rates: "symbolic uint16 and fee type uint8, including every value above the caps" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Fee.halmos.t.sol::check_FEE_03_rateBound"
+    - "formal/test/Fee.halmos.t.sol::check_FEE_03_creationBound"
   existing_tests: ["test/VaultFeeRatesCap.test.ts", "test/FeeCooldown.test.ts"]
 
 - id: protocol/FEE-04
@@ -1387,11 +1532,19 @@
   spec_ref: "docs/OrionConfig.md"
   kind: invariant
   method: halmos
-  bounds: { call_depth: 3 }
+  bounds:
+    {
+      call_depth: 2,
+      calls:
+        "two updateProtocolFees with symbolic arguments, symbolic cooldown and gap; the stored, previous and active
+        pairs are read before and after the schedule matures",
+      writers: "updateProtocolFees is the only function that writes the four variables",
+    }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Fee.halmos.t.sol::check_FEE_04_protocolMax"
   existing_tests: ["test/FeeCooldown.test.ts", "test/OrionConfigVault.test.ts"]
 
 - id: protocol/FEE-05
@@ -1401,11 +1554,18 @@
   spec_ref: null
   kind: invariant
   method: halmos
-  bounds: { vaults: 1, call_depth: 3 }
-  assumes: []
+  bounds:
+    {
+      vaults: 1,
+      call_depth: 3,
+      totals: "two symbolic totals up to 1e30 around one symbolic fee-model update",
+      build: "model",
+    }
+  assumes: ["external:openzeppelin-math-muldiv-correct"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/VltModel.halmos.t.sol::check_FEE_05_highWaterMark"
   existing_tests: ["test/Accounting.test.ts", "test/FeeCooldown.test.ts"]
 
 - id: protocol/FEE-06
@@ -1416,11 +1576,12 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, call_depth: 2 }
-  assumes: ["external:erc20-standard", "external:sp1-guest-commitment-honest"]
+  bounds: { vaults: 1, call_depth: 3, figures: "accrued amounts up to 2^128 each, claims symbolic", claims: 2 }
+  assumes: ["external:erc20-standard"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Fee.halmos.t.sol::check_FEE_06_accrueAndClaim"
   existing_tests: ["test/Accounting.test.ts", "test/LiquidityOrchestratorBufferAccrual.test.ts"]
 
 - id: protocol/FEE-07
@@ -1430,11 +1591,21 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2 }
-  assumes: ["protocol/LO-17"]
+  bounds:
+    {
+      vaults: 2,
+      assets: 3,
+      call_depth: 6,
+      phase: "all 5",
+      note: "the same proofs as LO-17 (a), (c), (d) and the only-through rule, for pendingProtocolFees",
+    }
+  assumes: ["external:erc20-standard", "external:execution-adapter-reports-honestly"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_FEE_07_growsOnlyAtSettlement"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_FEE_07_shrinksOnlyThroughClaim"
+    - "formal/test/LoPhaseMachine.halmos.t.sol::check_FEE_07_changedOnlyThroughEntrypoints"
   existing_tests: ["test/LiquidityOrchestratorBufferAccrual.test.ts"]
 
 - id: protocol/COM-01

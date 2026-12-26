@@ -3,9 +3,10 @@
 Bounded symbolic execution of the core contracts with [Halmos](https://github.com/a16z/halmos). Hardhat stays the
 primary toolchain; this directory adds a Foundry-compatible build next to it. Tracking issue: #295 (spike: #297).
 
-> Status: the property catalogue (#296) is in place and the LiquidityOrchestrator phase machine is proven within
-> bounds (#297, see [Proofs](#proofs-liquidityorchestrator-phase-machine)). The liveness gap it found
-> (protocol/LO-23, #311) is fixed and proven. Everything else in the catalogue is still `specified`.
+> **Reviewers (auditors, integrators): start with [`OVERVIEW.md`](OVERVIEW.md)**: assumptions, limitations, how to run and what CI checks.
+>
+> Status: every area of the catalogue is proven within recorded bounds except three rows (UPG-04, REG-02, LO-14), see
+> [`OVERVIEW.md`](OVERVIEW.md#known-limitations). The sections below are the working log of each issue (#297 onwards).
 
 ## Layout
 
@@ -349,6 +350,54 @@ chooses; prices use the registry's 14 decimals, so the registry reads them uncha
   during whitelisting as well as at epoch start. All earlier suites were re-run against the change (see the PR).
 - Mutations caught: no try/catch at epoch start, the catch dropping the stored price, no seeding in `OrionConfig`, `seedPrice`
   open to everyone.
+
+### Proofs: vault share accounting, fees, rounding (#299)
+
+Files: `test/Vlt.halmos.t.sol` (roles, synchronous paths, limits, request queue), `test/VltQueue.halmos.t.sol` (batches, escrows,
+settlement, intent validity, total assets), `test/Fee.halmos.t.sol` (fee schedules, rate bounds, vault fee accounting),
+`test/VltModel.halmos.t.sol` (symbolic arithmetic, model build) and the shared fixture `test/VltBase.sol`. One transparent vault,
+three users with concrete queued amounts (5e6, 6e6, 7e6 of a 6-decimal underlying), seeded through the real `fulfillDeposit`.
+Symbolic: callers, selectors and arguments, batch size, queue length, denylist, holder access-control behaviour (six modes),
+phases, time (below 2^64), and in the model build the settlement totals and amounts.
+
+- **VLT-09/10/11/12**: role gating (LO, config, manager, strategist), synchronous paths closed, ERC-4626 limits, in every phase
+  with a symbolic caller; each revert-style proof has a control showing the permitted role succeeds.
+- **VLT-04/13**: queue conservation (`check_VLT_04_onlyRequestsIncrease` runs any vault call by any caller, 846 s), deposit and
+  redeem cancellation bounds in all phases.
+- **VLT-05/15**: batch removal and sums (queue 1..3, batch size 1..3, `pendingRedeem(k)` for k 0..4).
+- **VLT-06/07/14**: share and underlying escrow, payout isolation for all eight denylist combinations, claim once.
+- **VLT-16/17**: mint-or-escrow and settlement liveness for all six holder access-control behaviours.
+- **VLT-19**: intent validity for lengths 0..2 over three whitelisted tokens and one other.
+- **VLT-01/02/03/08/18, FEE-05 (model build)**: exact floor formulas for offsets 0..12 and through the real settlements, no
+  round-trip gain, uniform batch pricing (supply read before the first mint or burn), `totalAssets` bookkeeping, redemption bound,
+  high-water-mark monotonicity. Run with
+  `FOUNDRY_PROFILE=model formal/.venv/bin/halmos --forge-build-out formal/out-model --solver cvc5-int --solver-timeout-assertion 600000 --contract VltModelHalmosTest`
+  (excluded from the default run in `halmos.toml`; in the default build every test reports ERROR, which is not a proof). The
+  two round-trip proofs and the redemption sum bound are nonlinear: they are proved with arithmetic lemmas
+  (`check_VLT_02_lemmaFloorTimes`, `check_VLT_02_lemmaCancel`, `check_VLT_18_lemmaDistribute`, `check_VLT_18_lemmaMonotone`,
+  `check_VLT_18_lemmaSuperadditive`), each proved on its own and then passed to the solver as an assumption instance in the
+  composite test. VLT-18 is proved for two holders and for the whole supply; k holders follow by induction on the
+  superadditivity lemma but are not machine-checked as such.
+- **FEE-01/02/03/04/06**: cooldown schedules with a symbolic cooldown and gaps (including replacement during a cooldown),
+  rate bounds for `updateFeeModel` and factory creation, protocol fee maxima after two updates, vault fee accrual and claims.
+  FEE-07 is the `pendingProtocolFees` half of LO-17 (the `check_FEE_07_*` tests call the LO-17 proofs).
+- **Reach of the "any call" proofs:** a symbolic call can only change what its prepared state lets it reach. VLT-06 and VLT-08 start
+  from a state with queued redemptions, an escrowed share claim, a queued deposit and recorded total assets; a first VLT-08 version
+  started from an empty state, and a planted bug in `claimUnderlying` went unnoticed because the call reverted earlier. VLT-04's
+  `check_VLT_04_onlyRequestsIncrease` starts from the harness state with no requests queued; its mutation check is the request-path
+  ones above, not an arbitrary-call one.
+- **Observations, not violations:** redemption settlement burns after the loop, so pricing with the live supply or the snapshot
+  is the same there; only the deposit side needs the snapshot. `ShareHoldNotAllowed` makes a queued deposit settle into escrow
+  when the manager flips the holder check between request and settlement (VLT-16/17 prove the claim path).
+- Run time: everything under 4 minutes except `check_VLT_04_onlyRequestsIncrease` (14 min) and `check_VLT_15_batchSums` (3.5 min);
+  model build: `check_VLT_02_assetsRoundTrip` 2.5 to 4 min, the rest seconds.
+- Mutations caught (all in a throwaway copy): batch unbounded (deposits, redeems), no burn, escrow total not updated, holder
+  check ignored at mint and at claim, escrow without pulling funds, claim not zeroed, escrow not recorded, live-supply pricing,
+  `requestRedeem` not escrowing, `fulfillDeposit` open, `updateStrategist` open, duplicate token and weight sum unchecked,
+  synchronous deposit open, `maxDeposit` ignoring the phase, cancellation refunding one unit short, fallback fee model not kept,
+  cooldown boundary off by one (vault and protocol), rate caps loosened, claim not deducted, a claim touching `_totalAssets`, accrual dropping the performance
+  fee, strict claim bound, deposit and redeem rounding up, redeem pricing with a shrinking supply, wrong decimals offset,
+  `_totalAssets` off by one in `updateVaultState` and in `redeem`, high-water marks not raised or reset by `updateFeeModel`.
 
 ### Finding and fix: protocol/LO-23 (#311)
 

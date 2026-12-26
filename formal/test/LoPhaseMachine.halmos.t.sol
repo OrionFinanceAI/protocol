@@ -1212,6 +1212,55 @@ contract LoPhaseMachineHalmosTest is LoBase {
         assert(lo.pendingProtocolFees() == fees0 + f);
     }
 
+    /// @dev LO-17 (d), multi-call buy leg: with a two-entry buy leg and a minibatch of one, the first performUpkeep call
+    ///      stays in BuyingLeg and leaves buffer and pending fees alone even though the payload carries a buffer variation
+    ///      and non-zero epoch fees; the call that completes the leg applies both exactly once.
+    function check_LO_17_buyMinibatchSettlement(int256 bv, uint256 f) public {
+        hevm.assume(bv >= -int256(EST) && bv <= int256(EST) && f > 0 && f <= 1e12);
+        _fundBuffer(10 * EST);
+        hevm.startPrank(OWNER);
+        lo.setSlippageTolerance(10_000);
+        lo.updateExecutionMinibatchSize(1);
+        hevm.stopPrank();
+        hostile.configure(false, EST);
+        _toBuyingLeg();
+        uint256 buffer0 = lo.bufferAmount();
+        uint256 fees0 = lo.pendingProtocolFees();
+
+        address[] memory tokens = new address[](2);
+        tokens[0] = address(assetB);
+        tokens[1] = address(assetC);
+        ILiquidityOrchestrator.StatesStruct memory s = _buyStates(tokens);
+        s.bufferVariation = bv;
+        s.epochProtocolFees = f;
+
+        assert(_perform(s)); // first entry
+        assert(_phase() == 3);
+        assert(lo.pendingProtocolFees() == fees0 && lo.bufferAmount() == buffer0);
+        assert(_perform(s)); // last entry: the leg completes and the settlement applies
+        assert(_phase() == 4);
+        assert(lo.pendingProtocolFees() == fees0 + f);
+        assert(int256(lo.bufferAmount()) == int256(buffer0) + bv);
+    }
+
+    /// @dev FEE-07 is the pendingProtocolFees half of LO-17: it grows only by the epochProtocolFees of the single
+    ///      BuyingLeg -> ProcessVaultOperations settlement. Same proof as `check_LO_17_epochSettlement`.
+    function check_FEE_07_growsOnlyAtSettlement(int256 bv, uint256 f, uint256 ret) public {
+        check_LO_17_epochSettlement(bv, f, ret);
+    }
+
+    /// @dev FEE-07, the other half: it shrinks only through claimProtocolFees(c) with 0 < c <= pending, in any phase.
+    ///      Same proof as `check_LO_17_ownerWithdrawals`.
+    function check_FEE_07_shrinksOnlyThroughClaim(uint8 phase, uint256 w, uint256 c) public {
+        check_LO_17_ownerWithdrawals(phase, w, c);
+    }
+
+    /// @dev FEE-07, "only": any other call leaves the pending fees unchanged. Same proof as
+    ///      `check_LO_17_changedOnlyThroughEntrypoints`.
+    function check_FEE_07_changedOnlyThroughEntrypoints(uint8 phase, address caller) public {
+        check_LO_17_changedOnlyThroughEntrypoints(phase, caller);
+    }
+
     /// @dev Epoch with one sell of C (the hostile adapter reports `ret`), no buy, settlement (bv, f). Buffer and fees are
     ///      unchanged by every call except the BuyingLeg -> ProcessVaultOperations one.
     function _runEpochWithSettlement(int256 bv, uint256 f, uint256 ret) internal {
