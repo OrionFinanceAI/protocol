@@ -314,11 +314,14 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { assets: 2, call_depth: 1 }
+  bounds: { assets: 2, call_depth: 1, feed_modes: "revert, price", raw_price: "0..1e30", feed_decimals: "0..18" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Price.halmos.t.sol::check_REG_02_neverZero"
+    - "formal/test/Price.halmos.t.sol::check_REG_02_underlying"
+    - "formal/test/Price.halmos.t.sol::check_REG_02_control_flooredToOne"
   existing_tests: ["test/PriceAdapterRegistry.test.ts", "test/LiquidityOrchestratorRegistryLiveRead.test.ts"]
 
 - id: protocol/REG-03
@@ -619,13 +622,20 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 2,
+      call_depth: 2,
+      events: "Foundry fuzz, 10000 runs, one leg entry (sell or buy, reverting adapter or sell below the floor)",
+    }
   assumes: []
   guarantees: true
-  status: specified
+  status: proven
   test:
     - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_14_failureIsolation"
     - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_14_epochDeltaIsolated"
+    - "formal/test/LoEvents.fuzz.t.sol::testFuzz_LO_14_eventsOfRevertedFrame"
   existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
 
 - id: protocol/LO-15

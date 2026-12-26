@@ -107,10 +107,10 @@ enters only through the `sp1-*` assumptions and is verified with the guest.
 ## Known limitations
 
 - **Not proven (catalogue status `specified`):** `UPG-04` (storage layout is append-only between releases; needs a
-  release baseline and a structural check), `REG-02` (`getPrice` never returns 0), `LO-14` (failure isolation: the state
-  effects are proven, but the events of the reverted frame cannot be observed in Halmos, so the row stays `specified`).
-- **Fuzz, not proof:** `LO-22` (slippage arithmetic) is a Foundry fuzz test, and the fidelity of the `mulDiv` model is
-  fuzz-tested.
+  release baseline and a structural check).
+- **Fuzz, not proof:** `LO-22` (slippage arithmetic) is a Foundry fuzz test, so is the events half of `LO-14` (Halmos
+  cannot observe the events of a reverted frame; the state effects are proven), and the fidelity of the `mulDiv` model
+  is fuzz-tested.
 - **Bounded.** Typically 2 vaults, 2 to 3 assets, queues of 1 to 3 requests and one to a few calls. Longer sequences,
   more vaults and unbounded queues are not covered. The general inductive form of the custody invariant (`CUS-01`) is
   not claimed. `VLT-18` is proved for two holders and for the whole supply; the extension to any number of holders is by

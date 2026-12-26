@@ -4,6 +4,7 @@ pragma solidity ^0.8.34;
 import { LoBase } from "./LoBase.sol";
 import { MockUnderlyingAsset } from "../../contracts/test/MockUnderlyingAsset.sol";
 import { MockExecutionAdapter } from "../../contracts/test/MockExecutionAdapter.sol";
+import { IPriceAdapter } from "../../contracts/interfaces/IPriceAdapter.sol";
 
 /// @notice Price adapter whose behaviour the proof chooses: 0 reverts, 1 and 2 return `raw` (14 decimals, which the
 ///         registry reads unchanged; a raw price of 0 makes the registry revert).
@@ -19,6 +20,27 @@ contract FormalSymbolicFeed {
     function getPriceData(address) external view returns (uint256, uint8) {
         require(mode != 0, "feed down");
         return (raw, 14);
+    }
+
+    // solhint-disable-next-line no-empty-blocks
+    function validatePriceAdapter(address) external pure {}
+}
+
+/// @notice Price adapter with a free raw price and free decimals; mode 0 makes it revert.
+contract FormalDecimalFeed {
+    uint8 public mode;
+    uint256 public raw;
+    uint8 public dec;
+
+    function set(uint8 mode_, uint256 raw_, uint8 dec_) external {
+        mode = mode_;
+        raw = raw_;
+        dec = dec_;
+    }
+
+    function getPriceData(address) external view returns (uint256, uint8) {
+        require(mode != 0, "feed down");
+        return (raw, dec);
     }
 
     // solhint-disable-next-line no-empty-blocks
@@ -47,6 +69,27 @@ contract PriceHalmosTest is LoBase {
 
     function _quotes(uint8 mode, uint256 raw) internal pure returns (bool) {
         return mode != 0 && raw > 0;
+    }
+
+    /* ------------------------------- REG-02 ------------------------------- */
+
+    /// @dev REG-02, the underlying: its price is 10 ** priceAdapterDecimals whatever else is registered, and the
+    ///      registry's decimals are those of the configuration.
+    function check_REG_02_underlying() public {
+        assert(registry.getPrice(address(underlying)) == 10 ** uint256(config.priceAdapterDecimals()));
+        assert(registry.priceAdapterDecimals() == 14);
+    }
+
+    /// @dev Non-vacuity of REG-02: a non-zero raw price with decimals above the registry's rounds down to the floor of 1.
+    function check_REG_02_control_flooredToOne() public {
+        address asset = address(0xA55E7);
+        FormalDecimalFeed feed = new FormalDecimalFeed();
+        feed.set(1, 5, 20);
+        hevm.prank(address(config));
+        registry.setPriceAdapter(asset, IPriceAdapter(address(feed)));
+        assert(registry.getPrice(asset) == 1);
+        feed.set(1, 5, 10);
+        assert(registry.getPrice(asset) == 5 * 10 ** 4);
     }
 
     /* ------------------------------- LO-24 -------------------------------- */
@@ -141,5 +184,58 @@ contract PriceHalmosTest is LoBase {
         hevm.prank(address(config));
         (ok, ) = address(lo).call(abi.encodeCall(lo.seedPrice, (address(d))));
         assert(ok && _price(address(d)) == raw);
+    }
+}
+
+/// @notice REG-02 with symbolic prices and decimals. The registry divides by powers of ten, which the default solver
+///         cannot decide in time; run with the integer solver (the `model` tier):
+///         `FOUNDRY_PROFILE=model formal/.venv/bin/halmos --forge-build-out formal/out-model --solver cvc5-int --contract PriceModelHalmosTest`.
+contract PriceModelHalmosTest is LoBase {
+    function _expectedPrice(uint256 raw, uint8 dec) internal pure returns (uint256 p) {
+        p = dec < 14 ? raw * 10 ** (14 - dec) : raw / 10 ** (dec - 14);
+        if (p == 0) p = 1;
+    }
+
+    /// @dev REG-02: for a feed that reverts, reports zero or reports a price with any decimals 0..18, getPrice reverts
+    ///      or returns the decimal-normalised price floored to 1, never 0; without an adapter it reverts.
+    function check_REG_02_neverZero(uint8 mode, uint256 raw, uint8 dec) public {
+        hevm.assume(mode < 2 && raw <= 1e30 && dec <= 18);
+        if (dec == 0) _neverZero(mode, raw, 0);
+        else if (dec == 1) _neverZero(mode, raw, 1);
+        else if (dec == 2) _neverZero(mode, raw, 2);
+        else if (dec == 3) _neverZero(mode, raw, 3);
+        else if (dec == 4) _neverZero(mode, raw, 4);
+        else if (dec == 5) _neverZero(mode, raw, 5);
+        else if (dec == 6) _neverZero(mode, raw, 6);
+        else if (dec == 7) _neverZero(mode, raw, 7);
+        else if (dec == 8) _neverZero(mode, raw, 8);
+        else if (dec == 9) _neverZero(mode, raw, 9);
+        else if (dec == 10) _neverZero(mode, raw, 10);
+        else if (dec == 11) _neverZero(mode, raw, 11);
+        else if (dec == 12) _neverZero(mode, raw, 12);
+        else if (dec == 13) _neverZero(mode, raw, 13);
+        else if (dec == 14) _neverZero(mode, raw, 14);
+        else if (dec == 15) _neverZero(mode, raw, 15);
+        else if (dec == 16) _neverZero(mode, raw, 16);
+        else if (dec == 17) _neverZero(mode, raw, 17);
+        else if (dec == 18) _neverZero(mode, raw, 18);
+    }
+
+    function _neverZero(uint8 mode, uint256 raw, uint8 dec) internal {
+        address asset = address(0xA55E7);
+        (bool ok, ) = address(registry).call(abi.encodeCall(registry.getPrice, (asset)));
+        assert(!ok); // no adapter
+        FormalDecimalFeed feed = new FormalDecimalFeed();
+        feed.set(mode, raw, dec);
+        hevm.prank(address(config));
+        registry.setPriceAdapter(asset, IPriceAdapter(address(feed)));
+        bytes memory ret;
+        (ok, ret) = address(registry).call(abi.encodeCall(registry.getPrice, (asset)));
+        assert(ok == (mode == 1 && raw > 0));
+        if (ok) {
+            uint256 price = abi.decode(ret, (uint256));
+            assert(price > 0);
+            assert(price == _expectedPrice(raw, dec));
+        }
     }
 }

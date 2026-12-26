@@ -82,9 +82,10 @@ jobs:
       - name: "Run the fast proofs"
         run: python -I formal/scripts/ci.py run fast --report formal-fast.json
 
-      - name: "Run the fuzz tests (slippage, mulDiv model fidelity)"
+      - name: "Run the fuzz tests (slippage, failure-isolation events, mulDiv model fidelity)"
         run: |
           forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract LoSlippageFuzzTest --fuzz-runs 10000
+          forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract LoEventsFuzzTest --fuzz-runs 10000
           forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract MathModelFuzzTest --fuzz-runs 100000
 
       - name: "Record the commit and timings"

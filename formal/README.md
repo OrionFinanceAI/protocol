@@ -5,7 +5,7 @@ primary toolchain; this directory adds a Foundry-compatible build next to it. Tr
 
 > **Reviewers (auditors, integrators): start with [`OVERVIEW.md`](OVERVIEW.md)**: assumptions, limitations, how to run and what CI checks.
 >
-> Status: every area of the catalogue is proven within recorded bounds except three rows (UPG-04, REG-02, LO-14), see
+> Status: every area of the catalogue is proven within recorded bounds except one row (UPG-04), see
 > [`OVERVIEW.md`](OVERVIEW.md#known-limitations). The sections below are the working log of each issue (#297 onwards).
 
 ## Layout
@@ -167,7 +167,7 @@ How the proofs are built:
 | LO-11 | `check_LO_11_commitmentCursor` (non-empty deposit queues, sizes 1..2: cursor, running fold and sealed commitment against the independent recomputation) | proven |
 | LO-12 | `check_LO_12_legStep` | proven under `sp1-guest-leg-order-stable` |
 | LO-13 | `check_LO_13_vaultOperationsWindows` | proven (empty queues; non-empty queues in LO-20) |
-| LO-14 | `check_LO_14_failureIsolation`, `check_LO_14_epochDeltaIsolated` (after a failing entry the final buffer is the initial buffer: no epoch delta survives) | specified: the events of the reverted frame are not observable in Halmos (no log cheatcode); approvals (LO-15), delta, failed list, cursor and phase are proven |
+| LO-14 | `check_LO_14_failureIsolation`, `check_LO_14_epochDeltaIsolated` (after a failing entry the final buffer is the initial buffer: no epoch delta survives), `LoEvents.fuzz.t.sol::testFuzz_LO_14_eventsOfRevertedFrame` (Foundry fuzz, 10000 runs: a failed entry leaves only `EpochProtocolStateHashed` and `EpochStateCommitted`, a successful one its executed event) | proven; the events part is randomised testing because Halmos has no log cheatcode |
 | LO-15 | `check_LO_15_approvalsCleared` | proven |
 | LO-16 | `check_LO_16_reentrantAdapter_to{Lo,Config,Vault}`, `check_LO_16_reentrantPriceAdapter_to{Lo,Config,Vault}`, `check_LO_16_reentrantVault_to{Lo,Config,Vault}`, `check_LO_16_reentrantVault_removeSelf` | proven, see the scope below |
 | LO-17 | `check_LO_17_depositMovesOnlyBuffer` (a), `check_LO_17_ownerWithdrawals` (b, c), `check_LO_17_epochSettlement` (d), `check_LO_17_changedOnlyThroughEntrypoints` (every other entrypoint) | proven for the bounds listed in the row |
@@ -292,7 +292,7 @@ proxy, so every proof that calls arbitrary selectors excludes it; its gate is UP
 - **UPG-01, 02, 03**: timelock setter rules on the five contracts, upgrade gate on the five UUPS contracts, initialisers: the
   implementations are never initialisable and a proxy initialises once (including the vault implementation and proxies).
 - **Not done:** UPG-04 (storage layout compatibility between releases) is structural and needs a release baseline, it stays
-  `specified`. REG-02 (`getPrice` semantics) is not in this task and stays `specified`.
+  `specified`. REG-02 (`getPrice` semantics) was proven later, see below.
 - Mutations caught (planted in a throwaway copy, `contracts/` untouched): `setMaxFulfillBatchSize` without `onlyOwner`, owner bypass of
   an active timelock, `setMinRedeemAmount` open, idle check removed from `setMaxFulfillBatchSize`, wiring setter without
   `AlreadyRegistered`, vault cap off by one, `setMaxOrionVaults` below the length allowed, progress set not cleared,
@@ -428,7 +428,8 @@ succeeds with a zero buffer) and tested against the real contracts in `test/Sett
   ~13 min (613 paths), LO-16 price-adapter callbacks 7 to 15 min, LO-16 adapter and vault callbacks 17 to 75 min. Run them separately and in parallel; they share one build,
   so start one first and the others after its build finished (concurrent builds corrupt the cache).
 - LO-22: `forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract LoSlippageFuzzTest --fuzz-runs 10000`
-  (a separate out directory, so the Halmos build in `formal/out` is not touched).
+  (a separate out directory, so the Halmos build in `formal/out` is not touched). LO-14 events: the same command with
+  `--match-contract LoEventsFuzzTest`.
 - Mutation check. Each proof was run against a deliberate contract mutation and failed on it:
   - earlier rows: no `whenNotPaused` (LO-04), epoch counter bumped twice (LO-10), vault window index not advanced (LO-13), buy
     approval not cleared (LO-15), `updateMinibatchSize` not Idle-gated (LO-09), failed list not cleared (LO-18), guardian allowed to
@@ -441,3 +442,12 @@ succeeds with a zero buffer) and tested against the real contracts in `test/Sett
   - LO-17: fees applied twice at the settlement, deposit credited one too many, `withdrawLiquidity` without the Idle gate,
     `claimProtocolFees` not debiting the fees;
   - LO-22 (fuzz): buy approval cap off by one, sell accepted one below the minimum, tolerance setter without the bound.
+
+## REG-02: `getPrice` never returns 0
+
+`PriceModelHalmosTest.check_REG_02_neverZero` (model tier, `cvc5-int` solver: the registry divides by powers of ten, which the
+default solver cannot decide in time) registers a feed with a free mode (reverting or quoting), a raw price up to 1e30 and decimals
+0 to 18 (dispatched over concrete decimals). `getPrice` reverts without an adapter, reverts when the feed reverts or reports zero, and
+otherwise returns the decimal-normalised price floored to 1, never 0. `check_REG_02_underlying` and `check_REG_02_control_flooredToOne`
+(default build) cover the underlying and the floor. Mutations caught: the floor removed (`REG02_noFloorToOne`) and the zero check
+removed (`REG02_zeroRawAccepted`). The bound on the feed's decimals (0 to 18) is a bound of the proof, not of the contract.
