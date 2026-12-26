@@ -1525,6 +1525,32 @@
           "function": "check_LO_17_buyMinibatchSettlement"
         }
       ]
+    },
+    {
+      "id": "REG02_noFloorToOne",
+      "file": "contracts/PriceAdapterRegistry.sol",
+      "old": "            normalizedPrice = 1;",
+      "new": "            normalizedPrice = 0;",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "PriceModelHalmosTest",
+          "function": "check_REG_02_neverZero"
+        }
+      ]
+    },
+    {
+      "id": "REG02_zeroRawAccepted",
+      "file": "contracts/PriceAdapterRegistry.sol",
+      "old": "if (rawPrice == 0) revert ErrorsLib.PriceMustBeGreaterThanZero(asset);",
+      "new": "if (rawPrice == 0 && false) revert ErrorsLib.PriceMustBeGreaterThanZero(asset);",
+      "build": "model",
+      "tests": [
+        {
+          "contract": "PriceModelHalmosTest",
+          "function": "check_REG_02_neverZero"
+        }
+      ]
     }
   ]
 }

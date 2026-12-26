@@ -1,0 +1,1086 @@
+{
+  "chainId": 1,
+  "config": "0xAba49f4eb48659fCb1f891b55D7a7b835C05af5E",
+  "source": "storage layouts compiled from the Etherscan-verified sources of the live implementations",
+  "contracts": {
+    "OrionConfig": {
+      "proxy": "0xAba49f4eb48659fCb1f891b55D7a7b835C05af5E",
+      "implementation": "0x2b74330042c9e587c3559f83af14afd5311c5a08",
+      "package": "@orion-finance/protocol@2.7.10",
+      "compiler": "v0.8.34+commit.80d5c536",
+      "vars": [
+        {
+          "contract": "OrionConfig",
+          "label": "guardian",
+          "slot": 0,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "underlyingAsset",
+          "slot": 1,
+          "offset": 0,
+          "type": "contract IERC20",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "liquidityOrchestrator",
+          "slot": 2,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "transparentVaultFactory",
+          "slot": 3,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "priceAdapterRegistry",
+          "slot": 4,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "priceAdapterDecimals",
+          "slot": 4,
+          "offset": 20,
+          "type": "uint8",
+          "bytes": 1
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "riskFreeRate",
+          "slot": 4,
+          "offset": 21,
+          "type": "uint16",
+          "bytes": 2
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "minDepositAmount",
+          "slot": 5,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "minRedeemAmount",
+          "slot": 6,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "feeChangeCooldownDuration",
+          "slot": 7,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "maxFulfillBatchSize",
+          "slot": 8,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "whitelistedAssets",
+          "slot": 9,
+          "offset": 0,
+          "type": "struct EnumerableSet.AddressSet",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "whitelistedManager",
+          "slot": 11,
+          "offset": 0,
+          "type": "struct EnumerableSet.AddressSet",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "tokenDecimals",
+          "slot": 13,
+          "offset": 0,
+          "type": "mapping(address => uint8)",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "transparentVaults",
+          "slot": 14,
+          "offset": 0,
+          "type": "struct EnumerableSet.AddressSet",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "encryptedVaults",
+          "slot": 16,
+          "offset": 0,
+          "type": "struct EnumerableSet.AddressSet",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "decommissioningInProgressVaults",
+          "slot": 18,
+          "offset": 0,
+          "type": "struct EnumerableSet.AddressSet",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "decommissionedVaults",
+          "slot": 20,
+          "offset": 0,
+          "type": "struct EnumerableSet.AddressSet",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "_decommissioningAssets",
+          "slot": 22,
+          "offset": 0,
+          "type": "address[]",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "oldNettingFeeCoefficient",
+          "slot": 23,
+          "offset": 0,
+          "type": "uint16",
+          "bytes": 2
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "oldRsFeeCoefficient",
+          "slot": 23,
+          "offset": 2,
+          "type": "uint16",
+          "bytes": 2
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "nettingFeeCoefficient",
+          "slot": 23,
+          "offset": 4,
+          "type": "uint16",
+          "bytes": 2
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "rsFeeCoefficient",
+          "slot": 23,
+          "offset": 6,
+          "type": "uint16",
+          "bytes": 2
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "newProtocolFeeRatesTimestamp",
+          "slot": 24,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "upgradeTimelock",
+          "slot": 25,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "hpkePublicKey",
+          "slot": 26,
+          "offset": 0,
+          "type": "bytes32",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "encryptedVaultFactory",
+          "slot": 27,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "maxOrionVaults",
+          "slot": 28,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionConfig",
+          "label": "__gap",
+          "slot": 29,
+          "offset": 0,
+          "type": "uint256[46]",
+          "bytes": 1472
+        }
+      ],
+      "structs": {
+        "struct EnumerableSet.AddressSet": [["_inner", 0, 0, "struct EnumerableSet.Set"]],
+        "struct EnumerableSet.Set": [
+          ["_values", 0, 0, "bytes32[]"],
+          ["_positions", 1, 0, "mapping(bytes32 => uint256)"]
+        ]
+      }
+    },
+    "LiquidityOrchestrator": {
+      "proxy": "0xd1ac9305b3128635d766b68fea8f21f7de33e5bf",
+      "implementation": "0xd214cd160ecc2e8200d96f3d8ba8defc5a707267",
+      "package": "@orion-finance/protocol@2.7.10",
+      "compiler": "v0.8.34+commit.80d5c536",
+      "vars": [
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "automationRegistry",
+          "slot": 0,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "config",
+          "slot": 1,
+          "offset": 0,
+          "type": "contract IOrionConfig",
+          "bytes": 20
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "underlyingAsset",
+          "slot": 2,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "verifier",
+          "slot": 3,
+          "offset": 0,
+          "type": "contract ISP1Verifier",
+          "bytes": 20
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "vKey",
+          "slot": 4,
+          "offset": 0,
+          "type": "bytes32",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "__deprecatedPriceAdapterRegistry",
+          "slot": 5,
+          "offset": 0,
+          "type": "contract IPriceAdapterRegistry",
+          "bytes": 20
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "executionAdapterOf",
+          "slot": 6,
+          "offset": 0,
+          "type": "mapping(address => contract IExecutionAdapter)",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "epochDuration",
+          "slot": 7,
+          "offset": 0,
+          "type": "uint32",
+          "bytes": 4
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "_nextUpdateTime",
+          "slot": 8,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "executionMinibatchSize",
+          "slot": 9,
+          "offset": 0,
+          "type": "uint8",
+          "bytes": 1
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "minibatchSize",
+          "slot": 9,
+          "offset": 1,
+          "type": "uint8",
+          "bytes": 1
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "currentPhase",
+          "slot": 9,
+          "offset": 2,
+          "type": "enum ILiquidityOrchestrator.LiquidityUpkeepPhase",
+          "bytes": 1
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "__deprecatedCurrentMinibatchIndex",
+          "slot": 9,
+          "offset": 3,
+          "type": "uint8",
+          "bytes": 1
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "targetBufferRatio",
+          "slot": 10,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "slippageTolerance",
+          "slot": 11,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "epochCounter",
+          "slot": 12,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "bufferAmount",
+          "slot": 13,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "pendingProtocolFees",
+          "slot": 14,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "_failedEpochTokens",
+          "slot": 15,
+          "offset": 0,
+          "type": "address[]",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "_cachedAssetsHash",
+          "slot": 16,
+          "offset": 0,
+          "type": "bytes32",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "_cachedVaultsHash",
+          "slot": 17,
+          "offset": 0,
+          "type": "bytes32",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "initialEpochBufferAmount",
+          "slot": 18,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "_epochDeltaAmount",
+          "slot": 19,
+          "offset": 0,
+          "type": "int256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "_currentEpoch",
+          "slot": 20,
+          "offset": 0,
+          "type": "struct LiquidityOrchestrator.EpochState",
+          "bytes": 160
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "upgradeTimelock",
+          "slot": 25,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "commitmentMinibatchSize",
+          "slot": 25,
+          "offset": 20,
+          "type": "uint8",
+          "bytes": 1
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "_partialVaultsHash",
+          "slot": 26,
+          "offset": 0,
+          "type": "bytes32",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "_commitmentBatchIndex",
+          "slot": 27,
+          "offset": 0,
+          "type": "uint16",
+          "bytes": 2
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "completedInCurrentMinibatch",
+          "slot": 27,
+          "offset": 2,
+          "type": "uint16",
+          "bytes": 2
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "currentMinibatchIndex",
+          "slot": 27,
+          "offset": 4,
+          "type": "uint16",
+          "bytes": 2
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "lastEpochStartTimestamp",
+          "slot": 28,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "actualEpochDuration",
+          "slot": 29,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "LiquidityOrchestrator",
+          "label": "__gap",
+          "slot": 30,
+          "offset": 0,
+          "type": "uint256[44]",
+          "bytes": 1408
+        }
+      ],
+      "structs": {
+        "struct LiquidityOrchestrator.EpochState": [
+          ["vaultsEpoch", 0, 0, "address[]"],
+          ["pricesEpoch", 1, 0, "mapping(address => uint256)"],
+          ["activeNettingFeeCoefficient", 2, 0, "uint16"],
+          ["activeRsFeeCoefficient", 2, 2, "uint16"],
+          ["feeModel", 3, 0, "mapping(address => struct IOrionVault.FeeModel)"],
+          ["epochStateCommitment", 4, 0, "bytes32"]
+        ],
+        "struct IOrionVault.FeeModel": [
+          ["feeType", 0, 0, "enum IOrionVault.FeeType"],
+          ["performanceFee", 0, 1, "uint16"],
+          ["managementFee", 0, 3, "uint16"],
+          ["highWaterMark", 1, 0, "uint256"]
+        ]
+      }
+    },
+    "PriceAdapterRegistry": {
+      "proxy": "0xc61a988d8674dd04098f8c5d74b434159e1ac7bf",
+      "implementation": "0x71bdb72dbf228e16c78b08c81657633dc361eafa",
+      "package": "@orion-finance/protocol@2.7.10",
+      "compiler": "v0.8.34+commit.80d5c536",
+      "vars": [
+        {
+          "contract": "PriceAdapterRegistry",
+          "label": "configAddress",
+          "slot": 0,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "PriceAdapterRegistry",
+          "label": "underlyingAsset",
+          "slot": 1,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "PriceAdapterRegistry",
+          "label": "priceAdapterDecimals",
+          "slot": 1,
+          "offset": 20,
+          "type": "uint8",
+          "bytes": 1
+        },
+        {
+          "contract": "PriceAdapterRegistry",
+          "label": "adapterOf",
+          "slot": 2,
+          "offset": 0,
+          "type": "mapping(address => contract IPriceAdapter)",
+          "bytes": 32
+        },
+        {
+          "contract": "PriceAdapterRegistry",
+          "label": "upgradeTimelock",
+          "slot": 3,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "PriceAdapterRegistry",
+          "label": "__gap",
+          "slot": 4,
+          "offset": 0,
+          "type": "uint256[49]",
+          "bytes": 1568
+        }
+      ],
+      "structs": {}
+    },
+    "TransparentVaultFactory": {
+      "proxy": "0x598826d503c0930bb949b5deb1a97402ed5c9402",
+      "implementation": "0xff8a7c09c489e73f5308ddb4c1e6e5f0af5635fa",
+      "package": "@orion-finance/protocol@2.7.6",
+      "compiler": "v0.8.34+commit.80d5c536",
+      "vars": [
+        {
+          "contract": "TransparentVaultFactory",
+          "label": "config",
+          "slot": 0,
+          "offset": 0,
+          "type": "contract IOrionConfig",
+          "bytes": 20
+        },
+        {
+          "contract": "TransparentVaultFactory",
+          "label": "vaultBeacon",
+          "slot": 1,
+          "offset": 0,
+          "type": "contract UpgradeableBeacon",
+          "bytes": 20
+        },
+        {
+          "contract": "TransparentVaultFactory",
+          "label": "upgradeTimelock",
+          "slot": 2,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "TransparentVaultFactory",
+          "label": "__gap",
+          "slot": 3,
+          "offset": 0,
+          "type": "uint256[49]",
+          "bytes": 1568
+        }
+      ],
+      "structs": {}
+    },
+    "OrionTransparentVault": {
+      "beacon": "0xa5e3e8adb3e73073221228eb5e3d173f655db13a",
+      "implementation": "0x690c5fc7b98ad2dcac25f5d78db19b1f6bb0b714",
+      "package": "@orion-finance/protocol@2.7.10",
+      "compiler": "v0.8.34+commit.80d5c536",
+      "vars": [
+        {
+          "contract": "OrionTransparentVault",
+          "label": "manager",
+          "slot": 0,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "strategist",
+          "slot": 1,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "config",
+          "slot": 2,
+          "offset": 0,
+          "type": "contract IOrionConfig",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "liquidityOrchestrator",
+          "slot": 3,
+          "offset": 0,
+          "type": "contract ILiquidityOrchestrator",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "depositAccessControl",
+          "slot": 4,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "_totalAssets",
+          "slot": 5,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "_depositRequests",
+          "slot": 6,
+          "offset": 0,
+          "type": "struct EnumerableMap.AddressToUintMap",
+          "bytes": 96
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "_redeemRequests",
+          "slot": 9,
+          "offset": 0,
+          "type": "struct EnumerableMap.AddressToUintMap",
+          "bytes": 96
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "pendingVaultFees",
+          "slot": 12,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "feeModel",
+          "slot": 13,
+          "offset": 0,
+          "type": "struct IOrionVault.FeeModel",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "newFeeRatesTimestamp",
+          "slot": 15,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "oldFeeModel",
+          "slot": 16,
+          "offset": 0,
+          "type": "struct IOrionVault.FeeModel",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "isDecommissioning",
+          "slot": 18,
+          "offset": 0,
+          "type": "bool",
+          "bytes": 1
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "_pendingUnderlyingClaims",
+          "slot": 19,
+          "offset": 0,
+          "type": "struct OrionVault.PendingUnderlyingClaims",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "holderAccessControl",
+          "slot": 21,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "transferAccessControl",
+          "slot": 22,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "_pendingShareClaims",
+          "slot": 23,
+          "offset": 0,
+          "type": "struct OrionVault.PendingShareClaims",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "__gap",
+          "slot": 25,
+          "offset": 0,
+          "type": "uint256[44]",
+          "bytes": 1408
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "_portfolio",
+          "slot": 69,
+          "offset": 0,
+          "type": "struct EnumerableMap.AddressToUintMap",
+          "bytes": 96
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "_portfolioIntent",
+          "slot": 72,
+          "offset": 0,
+          "type": "struct EnumerableMap.AddressToUintMap",
+          "bytes": 96
+        },
+        {
+          "contract": "OrionTransparentVault",
+          "label": "__gap",
+          "slot": 75,
+          "offset": 0,
+          "type": "uint256[50]",
+          "bytes": 1600
+        }
+      ],
+      "structs": {
+        "struct EnumerableMap.AddressToUintMap": [["_inner", 0, 0, "struct EnumerableMap.Bytes32ToBytes32Map"]],
+        "struct EnumerableSet.Bytes32Set": [["_inner", 0, 0, "struct EnumerableSet.Set"]],
+        "struct EnumerableMap.Bytes32ToBytes32Map": [
+          ["_keys", 0, 0, "struct EnumerableSet.Bytes32Set"],
+          ["_values", 2, 0, "mapping(bytes32 => bytes32)"]
+        ],
+        "struct IOrionVault.FeeModel": [
+          ["feeType", 0, 0, "enum IOrionVault.FeeType"],
+          ["performanceFee", 0, 1, "uint16"],
+          ["managementFee", 0, 3, "uint16"],
+          ["highWaterMark", 1, 0, "uint256"]
+        ],
+        "struct OrionVault.PendingShareClaims": [
+          ["byUser", 0, 0, "mapping(address => uint256)"],
+          ["total", 1, 0, "uint256"]
+        ],
+        "struct OrionVault.PendingUnderlyingClaims": [
+          ["byUser", 0, 0, "mapping(address => uint256)"],
+          ["total", 1, 0, "uint256"]
+        ],
+        "struct EnumerableSet.Set": [
+          ["_values", 0, 0, "bytes32[]"],
+          ["_positions", 1, 0, "mapping(bytes32 => uint256)"]
+        ]
+      }
+    },
+    "EncryptedVaultFactory": {
+      "proxy": "0x9cf1a0ef890ca6e77a53d029c35e91be264c3d9a",
+      "implementation": "0x2e841fe3fdf2bc25dcc4da76f67fec5b61ab7558",
+      "package": "@orion-finance/protocol@2.7.6",
+      "compiler": "v0.8.34+commit.80d5c536",
+      "vars": [
+        {
+          "contract": "EncryptedVaultFactory",
+          "label": "config",
+          "slot": 0,
+          "offset": 0,
+          "type": "contract IOrionConfig",
+          "bytes": 20
+        },
+        {
+          "contract": "EncryptedVaultFactory",
+          "label": "vaultBeacon",
+          "slot": 1,
+          "offset": 0,
+          "type": "contract UpgradeableBeacon",
+          "bytes": 20
+        },
+        {
+          "contract": "EncryptedVaultFactory",
+          "label": "upgradeTimelock",
+          "slot": 2,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "EncryptedVaultFactory",
+          "label": "__gap",
+          "slot": 3,
+          "offset": 0,
+          "type": "uint256[50]",
+          "bytes": 1600
+        }
+      ],
+      "structs": {}
+    },
+    "OrionEncryptedVault": {
+      "beacon": "0x1cf77d6b2253678a6d4eec79c9228cf74fb3d10f",
+      "implementation": "0xcc6ef817806eb69775a525b980348c378ee89453",
+      "package": "@orion-finance/protocol@2.7.10",
+      "compiler": "v0.8.34+commit.80d5c536",
+      "vars": [
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "manager",
+          "slot": 0,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "strategist",
+          "slot": 1,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "config",
+          "slot": 2,
+          "offset": 0,
+          "type": "contract IOrionConfig",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "liquidityOrchestrator",
+          "slot": 3,
+          "offset": 0,
+          "type": "contract ILiquidityOrchestrator",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "depositAccessControl",
+          "slot": 4,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "_totalAssets",
+          "slot": 5,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "_depositRequests",
+          "slot": 6,
+          "offset": 0,
+          "type": "struct EnumerableMap.AddressToUintMap",
+          "bytes": 96
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "_redeemRequests",
+          "slot": 9,
+          "offset": 0,
+          "type": "struct EnumerableMap.AddressToUintMap",
+          "bytes": 96
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "pendingVaultFees",
+          "slot": 12,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "feeModel",
+          "slot": 13,
+          "offset": 0,
+          "type": "struct IOrionVault.FeeModel",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "newFeeRatesTimestamp",
+          "slot": 15,
+          "offset": 0,
+          "type": "uint256",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "oldFeeModel",
+          "slot": 16,
+          "offset": 0,
+          "type": "struct IOrionVault.FeeModel",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "isDecommissioning",
+          "slot": 18,
+          "offset": 0,
+          "type": "bool",
+          "bytes": 1
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "_pendingUnderlyingClaims",
+          "slot": 19,
+          "offset": 0,
+          "type": "struct OrionVault.PendingUnderlyingClaims",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "holderAccessControl",
+          "slot": 21,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "transferAccessControl",
+          "slot": 22,
+          "offset": 0,
+          "type": "address",
+          "bytes": 20
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "_pendingShareClaims",
+          "slot": 23,
+          "offset": 0,
+          "type": "struct OrionVault.PendingShareClaims",
+          "bytes": 64
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "__gap",
+          "slot": 25,
+          "offset": 0,
+          "type": "uint256[44]",
+          "bytes": 1408
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "_portfolioCiphertext",
+          "slot": 69,
+          "offset": 0,
+          "type": "bytes",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "_intentCiphertext",
+          "slot": 70,
+          "offset": 0,
+          "type": "bytes",
+          "bytes": 32
+        },
+        {
+          "contract": "OrionEncryptedVault",
+          "label": "__gap",
+          "slot": 71,
+          "offset": 0,
+          "type": "uint256[50]",
+          "bytes": 1600
+        }
+      ],
+      "structs": {
+        "struct EnumerableMap.AddressToUintMap": [["_inner", 0, 0, "struct EnumerableMap.Bytes32ToBytes32Map"]],
+        "struct EnumerableSet.Bytes32Set": [["_inner", 0, 0, "struct EnumerableSet.Set"]],
+        "struct EnumerableMap.Bytes32ToBytes32Map": [
+          ["_keys", 0, 0, "struct EnumerableSet.Bytes32Set"],
+          ["_values", 2, 0, "mapping(bytes32 => bytes32)"]
+        ],
+        "struct IOrionVault.FeeModel": [
+          ["feeType", 0, 0, "enum IOrionVault.FeeType"],
+          ["performanceFee", 0, 1, "uint16"],
+          ["managementFee", 0, 3, "uint16"],
+          ["highWaterMark", 1, 0, "uint256"]
+        ],
+        "struct OrionVault.PendingShareClaims": [
+          ["byUser", 0, 0, "mapping(address => uint256)"],
+          ["total", 1, 0, "uint256"]
+        ],
+        "struct OrionVault.PendingUnderlyingClaims": [
+          ["byUser", 0, 0, "mapping(address => uint256)"],
+          ["total", 1, 0, "uint256"]
+        ],
+        "struct EnumerableSet.Set": [
+          ["_values", 0, 0, "bytes32[]"],
+          ["_positions", 1, 0, "mapping(bytes32 => uint256)"]
+        ]
+      }
+    }
+  },
+  "renames": {}
+}

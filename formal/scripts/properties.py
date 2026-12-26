@@ -119,7 +119,7 @@ def validate(rows):
             path, sep, fn = one.partition("::")
             f = ROOT / path
             prefixes = (f"check_{m.group(1)}_{m.group(2)}_",) if m else ()
-            if r.get("method") == "fuzz" and m:
+            if (r.get("method") == "fuzz" or path.endswith(".fuzz.t.sol")) and m:
                 prefixes += (f"testFuzz_{m.group(1)}_{m.group(2)}_",)
             if not f.is_file():
                 errs.append(f"{i}: test file {path} not found")

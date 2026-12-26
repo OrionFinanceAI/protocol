@@ -58,6 +58,9 @@ jobs:
       - name: "Check that every mutation still applies"
         run: python -I formal/scripts/mutate.py check
 
+      - name: "Check the storage layout checker (UPG-04)"
+        run: python -I formal/scripts/upgrade_layout.py selftest
+
       - name: "Plan the scheduled jobs"
         id: plan
         run: |
@@ -79,12 +82,18 @@ jobs:
       - name: "Set up the toolchain"
         uses: ./.github/actions/formal-setup
 
+      - name: "Check the storage layout against the mainnet baseline (UPG-04)"
+        run: |
+          forge build --root . --out formal/out-forge --cache-path formal/cache-forge --extra-output storageLayout
+          python -I formal/scripts/upgrade_layout.py check
+
       - name: "Run the fast proofs"
         run: python -I formal/scripts/ci.py run fast --report formal-fast.json
 
-      - name: "Run the fuzz tests (slippage, mulDiv model fidelity)"
+      - name: "Run the fuzz tests (slippage, failure-isolation events, mulDiv model fidelity)"
         run: |
           forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract LoSlippageFuzzTest --fuzz-runs 10000
+          forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract LoEventsFuzzTest --fuzz-runs 10000
           forge test --root . --out formal/out-forge --cache-path formal/cache-forge --match-contract MathModelFuzzTest --fuzz-runs 100000
 
       - name: "Record the commit and timings"

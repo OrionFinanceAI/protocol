@@ -693,6 +693,18 @@
     },
     {
       "contract": "PriceHalmosTest",
+      "function": "check_REG_02_control_flooredToOne",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "PriceHalmosTest",
+      "function": "check_REG_02_underlying",
+      "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "PriceHalmosTest",
       "function": "check_REG_03_replaceRefreshes",
       "tier": "fast",
       "minutes": 1
@@ -707,6 +719,12 @@
       "contract": "PriceHalmosTest",
       "function": "check_REG_03_seedOnlyConfig",
       "tier": "fast",
+      "minutes": 1
+    },
+    {
+      "contract": "PriceModelHalmosTest",
+      "function": "check_REG_02_neverZero",
+      "tier": "model",
       "minutes": 1
     },
     {

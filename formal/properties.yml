@@ -314,11 +314,14 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { assets: 2, call_depth: 1 }
+  bounds: { assets: 2, call_depth: 1, feed_modes: "revert, price", raw_price: "0..1e30", feed_decimals: "0..18" }
   assumes: []
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/test/Price.halmos.t.sol::check_REG_02_neverZero"
+    - "formal/test/Price.halmos.t.sol::check_REG_02_underlying"
+    - "formal/test/Price.halmos.t.sol::check_REG_02_control_flooredToOne"
   existing_tests: ["test/PriceAdapterRegistry.test.ts", "test/LiquidityOrchestratorRegistryLiveRead.test.ts"]
 
 - id: protocol/REG-03
@@ -389,17 +392,21 @@
 
 - id: protocol/UPG-04
   statement: >-
-    Upgrades preserve storage layout: the new implementation's layout is append-only with respect to the deployed one
-    (oz-renamed-from slots retained, __gap consumed consistently), checked per release. Vault implementations are
-    upgraded through the beacon, whose owner and process are outside the contracts in this repository.
+    Upgrades preserve storage layout: the layout of every upgradeable contract in this repository (OrionConfig,
+    LiquidityOrchestrator, PriceAdapterRegistry, both vault factories and both vault implementations) is append-only
+    with respect to the layout deployed on mainnet: every deployed variable keeps its declaring contract, name, slot,
+    offset and type, structs keep their members, and new variables only use a deployed __gap or follow the last
+    variable. Vault implementations are upgraded through the beacon, whose owner and process are outside the contracts
+    in this repository.
   spec_ref: null
   kind: structural
   method: structural
   bounds: {}
   assumes: ["external:vault-beacon-upgrade-governed"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/scripts/upgrade_layout.py"
   existing_tests: ["test/Upgrade.test.ts"]
 
 - id: protocol/LO-01
@@ -619,13 +626,20 @@
   spec_ref: null
   kind: rule
   method: halmos
-  bounds: { vaults: 2, assets: 2, call_depth: 2 }
+  bounds:
+    {
+      vaults: 2,
+      assets: 2,
+      call_depth: 2,
+      events: "Foundry fuzz, 10000 runs, one leg entry (sell or buy, reverting adapter or sell below the floor)",
+    }
   assumes: []
   guarantees: true
-  status: specified
+  status: proven
   test:
     - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_14_failureIsolation"
     - "formal/test/LoPhaseMachine.halmos.t.sol::check_LO_14_epochDeltaIsolated"
+    - "formal/test/LoEvents.fuzz.t.sol::testFuzz_LO_14_eventsOfRevertedFrame"
   existing_tests: ["test/LiquidityOrchestratorSlippage.test.ts"]
 
 - id: protocol/LO-15
