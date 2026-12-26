@@ -5,7 +5,7 @@ primary toolchain; this directory adds a Foundry-compatible build next to it. Tr
 
 > **Reviewers (auditors, integrators): start with [`OVERVIEW.md`](OVERVIEW.md)**: assumptions, limitations, how to run and what CI checks.
 >
-> Status: every area of the catalogue is proven within recorded bounds except one row (UPG-04), see
+> Status: every area of the catalogue is proven within recorded bounds with no row left unproven, see
 > [`OVERVIEW.md`](OVERVIEW.md#known-limitations). The sections below are the working log of each issue (#297 onwards).
 
 ## Layout
@@ -451,3 +451,18 @@ default solver cannot decide in time) registers a feed with a free mode (reverti
 otherwise returns the decimal-normalised price floored to 1, never 0. `check_REG_02_underlying` and `check_REG_02_control_flooredToOne`
 (default build) cover the underlying and the floor. Mutations caught: the floor removed (`REG02_noFloorToOne`) and the zero check
 removed (`REG02_zeroRawAccepted`). The bound on the feed's decimals (0 to 18) is a bound of the proof, not of the contract.
+
+## UPG-04: storage layout against mainnet
+
+`formal/upgrade/mainnet-baseline.json` holds the storage layouts of the seven upgradeable implementations that are live on
+Ethereum mainnet (OrionConfig, LiquidityOrchestrator, PriceAdapterRegistry, both vault factories, and both vault implementations
+behind their beacons), compiled from the Etherscan-verified sources with the recorded compiler, together with the proxy,
+beacon and implementation addresses (all public). `python -I formal/scripts/upgrade_layout.py check` compares the layouts of the
+current build with it: every deployed variable must keep its declaring contract, name, slot, offset and type, structs keep
+their members, and new variables may only use a deployed `__gap` or follow the last variable. A rename must be listed in the
+baseline's `renames`. `selftest` plants 10 invalid and 5 valid layout changes and checks they are classified correctly; a real
+planted change (a variable inserted in OrionConfig) is caught. `live` checks that the chain still runs the recorded
+implementations, and `baseline --config <OrionConfig proxy>` regenerates the file from the chain (read-only RPC and Etherscan
+calls with `MAINNET_RPC_URL` and `ETHERSCAN_API_KEY`). The live proxy's first slots were also read and match the layout. At the
+time of writing the current sources have exactly the deployed layout. The check covers storage layout only: it says nothing
+about the beacon owner's process (`external:vault-beacon-upgrade-governed`).

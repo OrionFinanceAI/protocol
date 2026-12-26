@@ -106,8 +106,9 @@ enters only through the `sp1-*` assumptions and is verified with the guest.
 
 ## Known limitations
 
-- **Not proven (catalogue status `specified`):** `UPG-04` (storage layout is append-only between releases; needs a
-  release baseline and a structural check).
+- **Nothing is left `specified`.** `UPG-04` compares layouts with the mainnet baseline
+  `formal/upgrade/mainnet-baseline.json`; after a release is deployed, regenerate it with `upgrade_layout.py baseline`,
+  review the diff and commit.
 - **Fuzz, not proof:** `LO-22` (slippage arithmetic) is a Foundry fuzz test, so is the events half of `LO-14` (Halmos
   cannot observe the events of a reverted frame; the state effects are proven), and the fidelity of the `mulDiv` model
   is fuzz-tested.

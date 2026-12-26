@@ -392,17 +392,21 @@
 
 - id: protocol/UPG-04
   statement: >-
-    Upgrades preserve storage layout: the new implementation's layout is append-only with respect to the deployed one
-    (oz-renamed-from slots retained, __gap consumed consistently), checked per release. Vault implementations are
-    upgraded through the beacon, whose owner and process are outside the contracts in this repository.
+    Upgrades preserve storage layout: the layout of every upgradeable contract in this repository (OrionConfig,
+    LiquidityOrchestrator, PriceAdapterRegistry, both vault factories and both vault implementations) is append-only
+    with respect to the layout deployed on mainnet: every deployed variable keeps its declaring contract, name, slot,
+    offset and type, structs keep their members, and new variables only use a deployed __gap or follow the last
+    variable. Vault implementations are upgraded through the beacon, whose owner and process are outside the contracts
+    in this repository.
   spec_ref: null
   kind: structural
   method: structural
   bounds: {}
   assumes: ["external:vault-beacon-upgrade-governed"]
   guarantees: true
-  status: specified
-  test: null
+  status: proven
+  test:
+    - "formal/scripts/upgrade_layout.py"
   existing_tests: ["test/Upgrade.test.ts"]
 
 - id: protocol/LO-01

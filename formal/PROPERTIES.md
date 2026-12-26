@@ -5,7 +5,7 @@
 Source of truth: [`properties.yml`](properties.yml) (issue #296). Status and method definitions are in its header.
 Every proof is bounded: `bounds` records what each property is checked at.
 
-84 properties. Status: 83 proven, 1 specified. Method: 1 fuzz, 82 halmos, 1 structural.
+84 properties. Status: 84 proven. Method: 1 fuzz, 82 halmos, 1 structural.
 
 ## CFG: OrionConfig
 
@@ -40,7 +40,7 @@ Every proof is bounded: `bounds` records what each property is checked at.
 | UPG-01 | setUpgradeTimelock on OrionConfig, LiquidityOrchestrator, PriceAdapterRegistry and both vault factories: while no timelock is set only owner() may set one; once set only the current timelock may replace it; address(0) is never accepted; owner() cannot bypass an active timelock. Test: `formal/test/Upg.halmos.t.sol::check_UPG_01_timelockSetter`. | rule | halmos | contracts=OrionConfig, LO, registry, both factories, call_depth=2 | - | proven | `test/UpgradeTimelock.test.ts` |
 | UPG-02 | upgradeToAndCall on any of the five UUPS contracts succeeds only for the active timelock when one is set, otherwise only for owner(). Test: `formal/test/Upg.halmos.t.sol::check_UPG_02_upgradeGate`. | rule | halmos | contracts=OrionConfig, LO, registry, both factories, call_depth=1 | UPG-01 | proven | `test/Upgrade.test.ts`, `test/UpgradeTimelock.test.ts` |
 | UPG-03 | Initialisation: implementation contracts can never be initialised (constructor disables initialisers); initialize on a proxy succeeds exactly once and a second call reverts. Test: `formal/test/Upg.halmos.t.sol::check_UPG_03_initialiserNeverRunsTwice`, `formal/test/Upg.halmos.t.sol::check_UPG_03_control_firstInitSucceedsOnce`. | rule | halmos | contracts=5 UUPS implementations and proxies, vault implementation and proxy, call_depth=2 | - | proven | `test/Upgrade.test.ts` |
-| UPG-04 | Upgrades preserve storage layout: the new implementation's layout is append-only with respect to the deployed one (oz-renamed-from slots retained, __gap consumed consistently), checked per release. Vault implementations are upgraded through the beacon, whose owner and process are outside the contracts in this repository. | structural | structural | - | external:vault-beacon-upgrade-governed | specified | `test/Upgrade.test.ts` |
+| UPG-04 | Upgrades preserve storage layout: the layout of every upgradeable contract in this repository (OrionConfig, LiquidityOrchestrator, PriceAdapterRegistry, both vault factories and both vault implementations) is append-only with respect to the layout deployed on mainnet: every deployed variable keeps its declaring contract, name, slot, offset and type, structs keep their members, and new variables only use a deployed __gap or follow the last variable. Vault implementations are upgraded through the beacon, whose owner and process are outside the contracts in this repository. Test: `formal/scripts/upgrade_layout.py`. | structural | structural | - | external:vault-beacon-upgrade-governed | proven | `test/Upgrade.test.ts` |
 
 ## LO: LiquidityOrchestrator lifecycle
 
