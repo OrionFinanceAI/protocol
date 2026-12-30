@@ -92,18 +92,14 @@ describe("Vault decommissioning completion", function () {
     );
     await orionConfig.setPriceAdapterRegistry(await priceAdapterRegistry.getAddress());
 
-    const SP1VerifierGatewayFactory = await ethers.getContractFactory("SP1VerifierGateway");
-    const sp1VerifierGateway = await SP1VerifierGatewayFactory.deploy(owner.address);
-    await sp1VerifierGateway.waitForDeployment();
     const SP1VerifierFactory = await ethers.getContractFactory("SP1Verifier");
     const sp1Verifier = await SP1VerifierFactory.deploy();
     await sp1Verifier.waitForDeployment();
-    await sp1VerifierGateway.addRoute(await sp1Verifier.getAddress());
 
     const vKey = "0x007ccff4696ddd1d62fec2a106aa50309ba0fdee8fc2bcbc9c0b5ea68fe200f3";
     harness = await deployUUPSProxy<LiquidityOrchestratorVaultHarness>(
       "LiquidityOrchestratorVaultHarness",
-      [await orionConfig.getAddress(), owner.address, await sp1VerifierGateway.getAddress(), vKey],
+      [await orionConfig.getAddress(), owner.address, await sp1Verifier.getAddress(), vKey],
       owner,
     );
     await orionConfig.setLiquidityOrchestrator(await harness.getAddress());

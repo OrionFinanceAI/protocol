@@ -95,23 +95,18 @@ export async function deployUpgradeableProtocol(
 
   await orionConfig.setPriceAdapterRegistry(await priceAdapterRegistry.getAddress());
 
-  // 3. Deploy SP1 verifier stack (gateway routes to Groth16 verifier), then LiquidityOrchestrator proxy
-  const SP1VerifierGatewayFactory = await ethers.getContractFactory("SP1VerifierGateway");
-  const sp1VerifierGateway = await SP1VerifierGatewayFactory.deploy(owner.address);
-  await sp1VerifierGateway.waitForDeployment();
+  // 3. Deploy the SP1 Groth16 verifier, then LiquidityOrchestrator proxy
 
   const SP1VerifierFactory = await ethers.getContractFactory("SP1Verifier");
   const sp1VerifierGroth16 = await SP1VerifierFactory.deploy();
   await sp1VerifierGroth16.waitForDeployment();
-
-  await sp1VerifierGateway.addRoute(await sp1VerifierGroth16.getAddress());
 
   // cargo run --release --bin vkey
   const vKey = "0x007ccff4696ddd1d62fec2a106aa50309ba0fdee8fc2bcbc9c0b5ea68fe200f3";
 
   const liquidityOrchestrator = await deployUUPSProxy<LiquidityOrchestrator>(
     "LiquidityOrchestrator",
-    [await orionConfig.getAddress(), automationReg.address, await sp1VerifierGateway.getAddress(), vKey],
+    [await orionConfig.getAddress(), automationReg.address, await sp1VerifierGroth16.getAddress(), vKey],
     owner,
   );
 
