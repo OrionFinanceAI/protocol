@@ -8,7 +8,7 @@ dotenv.config({ quiet: true });
 const config = defineConfig({
   plugins: [hardhatToolboxMochaEthers, hardhatTypechain],
   coverage: {
-    skipFiles: ["contracts/test/**", "contracts/sp1-contracts/**"],
+    skipFiles: ["contracts/test/**"],
   },
   defaultNetwork: "hardhat",
   solidity: {
@@ -17,6 +17,8 @@ const config = defineConfig({
       "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol",
       "@openzeppelin/contracts/interfaces/IERC4626.sol",
       "@openzeppelin/contracts/governance/TimelockController.sol",
+      // Upstream SP1 verifier, used by tests. The version directory must match the prover's SP1 circuit version.
+      "sp1-contracts/contracts/src/v6.1.0/SP1VerifierGroth16.sol",
     ],
     compilers: [
       {

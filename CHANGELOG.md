@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.9.2] - 2026-12-30
+
+### Changed
+
+- The vendored SP1 v5.0.0 verifier and gateway (`contracts/sp1-contracts`) are removed. Tests deploy the v6.1.0 verifier
+  from `succinctlabs/sp1-contracts`, pinned by commit. The release ABI archive no longer contains `SP1Verifier`,
+  `SP1VerifierGateway`, `ISP1VerifierGateway` or `Groth16Verifier`. No production contract changes.
+
+### Security
+
+- `pnpm` overrides move the development dependencies `cross-spawn`, `minimatch` and `glob` to patched versions
+  (GHSA-ghv9-86vm-4v8m, GHSA-w3gc-668g-rf8f, GHSA-m6qr-m48x-3xhh, GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249,
+  GHSA-qxr8-q827-836c).
+- The CI workflow token is read-only by default; only the ABI publishing job can write repository contents.
+
 ## [2.9.1] - 2026-12-22
 
 ### Fixed

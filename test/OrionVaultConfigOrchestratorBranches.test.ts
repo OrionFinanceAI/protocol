@@ -84,18 +84,14 @@ describe("OrionVault / OrionConfig / LO edge branches", function () {
     );
     await orionConfig.setPriceAdapterRegistry(await priceAdapterRegistry.getAddress());
 
-    const SP1VerifierGatewayFactory = await ethers.getContractFactory("SP1VerifierGateway");
-    const gateway = await SP1VerifierGatewayFactory.deploy(owner.address);
-    await gateway.waitForDeployment();
     const SP1VerifierFactory = await ethers.getContractFactory("SP1Verifier");
     const verifier = await SP1VerifierFactory.deploy();
     await verifier.waitForDeployment();
-    await gateway.addRoute(await verifier.getAddress());
 
     const vKey = "0x007ccff4696ddd1d62fec2a106aa50309ba0fdee8fc2bcbc9c0b5ea68fe200f3";
     harness = await deployUUPSProxy<LiquidityOrchestratorVaultHarness>(
       "LiquidityOrchestratorVaultHarness",
-      [await orionConfig.getAddress(), owner.address, await gateway.getAddress(), vKey],
+      [await orionConfig.getAddress(), owner.address, await verifier.getAddress(), vKey],
       owner,
     );
     await orionConfig.setLiquidityOrchestrator(await harness.getAddress());
@@ -573,13 +569,13 @@ describe("OrionVault / OrionConfig / LO edge branches", function () {
       await impl.waitForDeployment();
       const Proxy = await ethers.getContractFactory("OrionERC1967Proxy");
       const vKey = "0x007ccff4696ddd1d62fec2a106aa50309ba0fdee8fc2bcbc9c0b5ea68fe200f3";
-      const gateway = await harness.verifier();
+      const verifier = await harness.verifier();
 
       const cases = [
-        [ethers.ZeroAddress, owner.address, gateway, vKey],
-        [await orionConfig.getAddress(), ethers.ZeroAddress, gateway, vKey],
+        [ethers.ZeroAddress, owner.address, verifier, vKey],
+        [await orionConfig.getAddress(), ethers.ZeroAddress, verifier, vKey],
         [await orionConfig.getAddress(), owner.address, ethers.ZeroAddress, vKey],
-        [await orionConfig.getAddress(), owner.address, gateway, ethers.ZeroHash],
+        [await orionConfig.getAddress(), owner.address, verifier, ethers.ZeroHash],
       ];
       for (const args of cases) {
         const data = Impl.interface.encodeFunctionData("initialize", args);
@@ -1029,17 +1025,13 @@ describe("OrionConfig bootstrap and guardian ACL (merged)", function () {
       owner,
     );
     await orionConfig.connect(owner).setPriceAdapterRegistry(await priceAdapterRegistry.getAddress());
-    const SP1VerifierGatewayFactory = await ethers.getContractFactory("SP1VerifierGateway");
-    const gateway = await SP1VerifierGatewayFactory.deploy(owner.address);
-    await gateway.waitForDeployment();
     const SP1VerifierFactory = await ethers.getContractFactory("SP1Verifier");
     const verifier = await SP1VerifierFactory.deploy();
     await verifier.waitForDeployment();
-    await gateway.addRoute(await verifier.getAddress());
     const vKey = "0x007ccff4696ddd1d62fec2a106aa50309ba0fdee8fc2bcbc9c0b5ea68fe200f3";
     const lo = await deployUUPSProxy(
       "LiquidityOrchestrator",
-      [await orionConfig.getAddress(), owner.address, await gateway.getAddress(), vKey],
+      [await orionConfig.getAddress(), owner.address, await verifier.getAddress(), vKey],
       owner,
     );
     await orionConfig.connect(owner).setLiquidityOrchestrator(await lo.getAddress());

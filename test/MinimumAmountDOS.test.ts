@@ -290,12 +290,12 @@ describe("Minimum Amount DOS Prevention", function () {
       const minDeposit = ethers.parseUnits("100", 6);
       await config.connect(owner).setMinDepositAmount(minDeposit);
 
-      // Calculate cost to fill 150-request queue
+      // Calculate cost to fill one fulfill batch
       const MAX_FULFILL_BATCH_SIZE = await config.maxFulfillBatchSize();
       const totalCapitalRequired = minDeposit * MAX_FULFILL_BATCH_SIZE;
 
-      // Should require $15,000 USD (150 * $100) of locked capital
-      const expectedCost = ethers.parseUnits("15000", 6); // 15k USDC
+      // Should require $1,000 USD (10 * $100) of locked capital
+      const expectedCost = ethers.parseUnits("1000", 6); // 1k USDC
       expect(totalCapitalRequired).to.equal(expectedCost);
 
       // This capital would be locked for at least 1 epoch (1 day)
@@ -414,12 +414,12 @@ describe("Minimum Amount DOS Prevention", function () {
       }
 
       // Calculate capital requirement
-      const capitalRequired = (MIN_DEPOSIT * 150n) / 10n ** 6n; // 150 = MAX_FULFILL_BATCH_SIZE
-      expect(capitalRequired).to.equal(15000n); // $15,000 USD to fill queue
+      const capitalRequired = (MIN_DEPOSIT * 10n) / 10n ** 6n; // 10 = default maxFulfillBatchSize
+      expect(capitalRequired).to.equal(1000n); // $1,000 USD to fill one batch
 
       console.log("✓ DOS attack with 1-wei deposits completely prevented");
       console.log(`✓ Attack attempts: ${attemptCount}, All prevented`);
-      console.log(`✓ Capital required to fill queue (150 requests): $${capitalRequired} USD`);
+      console.log(`✓ Capital required to fill one batch (10 requests): $${capitalRequired} USD`);
     });
   });
 });

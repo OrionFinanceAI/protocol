@@ -59,21 +59,17 @@ describe("LiquidityOrchestrator - Centralized Slippage Management", function () 
     await orionConfig.setPriceAdapterRegistry(await priceAdapterRegistry.getAddress());
 
     // --- Deploy SP1 verifier stack ---
-    const SP1VerifierGatewayFactory = await ethers.getContractFactory("SP1VerifierGateway");
-    const sp1VerifierGateway = await SP1VerifierGatewayFactory.deploy(owner.address);
-    await sp1VerifierGateway.waitForDeployment();
 
     const SP1VerifierFactory = await ethers.getContractFactory("SP1Verifier");
     const sp1Verifier = await SP1VerifierFactory.deploy();
     await sp1Verifier.waitForDeployment();
-    await sp1VerifierGateway.addRoute(await sp1Verifier.getAddress());
 
     const vKey = "0x00dcc994ce74ee9842a9224176ea2aa5115883598b92686e0d764d3908352bb7";
 
     // --- Deploy LiquidityOrchestratorSlippageHarness proxy ---
     harness = await deployUUPSProxy<LiquidityOrchestratorSlippageHarness>(
       "LiquidityOrchestratorSlippageHarness",
-      [await orionConfig.getAddress(), owner.address, await sp1VerifierGateway.getAddress(), vKey],
+      [await orionConfig.getAddress(), owner.address, await sp1Verifier.getAddress(), vKey],
       owner,
     );
 
