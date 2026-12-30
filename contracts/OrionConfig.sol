@@ -141,7 +141,7 @@ contract OrionConfig is Initializable, Ownable2StepUpgradeable, UUPSUpgradeable,
 
         priceAdapterDecimals = 14; // 14 for uint128
         feeChangeCooldownDuration = 7 days; // Default 7 day cooldown
-        maxFulfillBatchSize = 150; // Default 150 requests per fulfill call
+        maxFulfillBatchSize = 10; // Default 10 requests per fulfill call
 
         // Store underlying asset decimals
         tokenDecimals[underlyingAsset_] = IERC20Metadata(underlyingAsset_).decimals();

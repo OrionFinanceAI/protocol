@@ -28,7 +28,7 @@ async function impersonateLiquidityOrchestrator(loAddress: string) {
  * =====================================
  * The orchestrator treated ALL pendingDeposit/pendingRedeem entries as part of totalAssets()
  * during preProcess, but fulfillDeposit and fulfillRedeem only process up to maxFulfillBatchSize
- * (150) requests per epoch.
+ * requests per epoch.
  *
  * This caused:
  * 1. preProcess ISO accounting optimistically included EVERY pending request into totalAssets
@@ -65,7 +65,7 @@ async function impersonateLiquidityOrchestrator(loAddress: string) {
  *
  * LIMITATIONS:
  * ============
- * - Hardhat provides only ~18-20 signers, but maxFulfillBatchSize is 150
+ * - Hardhat provides only ~18-20 signers, but maxFulfillBatchSize can exceed that
  * - Tests use effectiveBatchSize = min(maxFulfillBatchSize, numUsers - 2) to work around this
  * - Tests verify the batch limiting logic works correctly with available signers
  * - In production with 150+ real requests, the same logic will apply at scale
@@ -199,6 +199,10 @@ describe("Batch Limit Consistency - Critical Accounting Fix", function () {
 
   describe("2. pendingRedeem Batch Limit", function () {
     beforeEach(async function () {
+      // Every user below needs shares, so their deposits have to fit in one fulfill batch
+      await orionConfig.setMaxFulfillBatchSize(users.length);
+      maxFulfillBatchSize = users.length;
+
       // Setup: Have some users deposit and fulfill so they get shares to redeem
       const numUsers = Math.min(30, maxFulfillBatchSize + 10, users.length);
 
