@@ -59,10 +59,6 @@ reviews:
         explicitly and ask for a CHANGELOG entry and a version decision. Custom errors that no core contract reverts with
         (for example `InvalidAdapter`, `InvalidPrice`, `StalePrice`, `PriceOutOfBounds`) are intentionally kept so
         integrators can decode them; do not suggest removing them.
-    - path: "contracts/sp1-contracts/**"
-      instructions: |
-        Vendored verifier interfaces. Do not review style; only flag changes to the verification interface or to how
-        public values and verification keys are consumed.
     - path: "contracts/test/**/*.sol"
       instructions: |
         Test doubles and harnesses only; do not apply production security review. Check that a mock standing in for a
