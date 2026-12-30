@@ -57,7 +57,8 @@ async function main() {
   for (const src of virtualSources) {
     const spec = getPackageSpec(src);
     if (!spec) continue;
-    const packageName = parsePackageName(spec);
+    // sp1-contracts has no package.json, so Hardhat 3 names its sources "npm/undefined@undefined".
+    const packageName = spec === "undefined@undefined" ? "sp1-contracts" : parsePackageName(spec);
     if (!packageName) continue;
 
     const linkPath = path.join(root, "npm", spec);
