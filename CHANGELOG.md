@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `pnpm` overrides move the development dependencies `cross-spawn`, `minimatch` and `glob` to patched versions
   (GHSA-ghv9-86vm-4v8m, GHSA-w3gc-668g-rf8f, GHSA-m6qr-m48x-3xhh, GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249,
   GHSA-qxr8-q827-836c).
+- `minimatch` 11.x moves to 11.0.25 (GHSA-p9q2-3w37-w9wr). That release and its dependency
+  `@isaacs/nonrecursive-glob-match` 1.1.13 are exempted from `minimumReleaseAge`.
 - The CI workflow token is read-only by default; only the ABI publishing job can write repository contents.
 
 ## [2.9.1] - 2026-12-22
