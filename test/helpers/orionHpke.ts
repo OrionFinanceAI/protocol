@@ -1,13 +1,22 @@
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { Aes128Gcm, CipherSuite, HkdfSha256, DhkemX25519HkdfSha256 } from "@hpke/core";
 import { AbiCoder, getBytes, hexlify } from "ethers";
 
-export type OrionHpkeInfo = "ORION_PORTFOLIO_V1" | "ORION_INTENT_V1";
+export type OrionHpkeInfo = "ORION_INTENT_V1";
 
-export const ORION_PORTFOLIO_V1 = "ORION_PORTFOLIO_V1" as const;
 export const ORION_INTENT_V1 = "ORION_INTENT_V1" as const;
 
 /** Minimum OrionCiphertext length: enc(32) + tag(16). */
 export const MIN_ORION_CIPHERTEXT_LENGTH = 48;
+
+/** Portfolio V2 blob: magic(4) || salt(16) || AES-256-GCM ciphertext || tag(16). */
+const PORTFOLIO_V2_MAGIC = Buffer.from("ORP2");
+const PORTFOLIO_V2_KEY_INFO = "ORION_PORTFOLIO_V2/key";
+const PORTFOLIO_V2_SALT_LENGTH = 16;
+const PORTFOLIO_V2_HEADER_LENGTH = PORTFOLIO_V2_MAGIC.length + PORTFOLIO_V2_SALT_LENGTH;
+const PORTFOLIO_V2_TAG_LENGTH = 16;
+// A zero nonce is safe only because every salt yields a new key.
+const PORTFOLIO_V2_NONCE = Buffer.alloc(12);
 
 const EMPTY_AAD = new Uint8Array(0);
 const utf8 = new TextEncoder();
@@ -155,4 +164,53 @@ export async function deriveRecipientKeyPair(ikm: Uint8Array): Promise<{ skR: Ui
   const skR = new Uint8Array(await s.kem.serializePrivateKey(kp.privateKey));
   const pkR = new Uint8Array(await s.kem.serializePublicKey(kp.publicKey));
   return { skR, pkR };
+}
+
+function portfolioV2Key(skR: Uint8Array, salt: Uint8Array): Buffer {
+  assertKeyLength(skR, "skR");
+  return Buffer.from(hkdfSync("sha256", skR, salt, PORTFOLIO_V2_KEY_INFO, 32));
+}
+
+function portfolioV2Aad(vault: string): Buffer {
+  return Buffer.concat([PORTFOLIO_V2_MAGIC, getBytes(vault, "vault")]);
+}
+
+export function isPortfolioV2(blob: Uint8Array): boolean {
+  return blob.length % 32 === 4 && PORTFOLIO_V2_MAGIC.equals(blob.subarray(0, PORTFOLIO_V2_MAGIC.length));
+}
+
+/**
+ * Seal a portfolio plaintext for `vault`.
+ * @param salt Override the random salt. Only for reproducing test vectors.
+ */
+export function sealPortfolioV2(
+  skR: Uint8Array,
+  vault: string,
+  plaintext: Uint8Array,
+  salt: Uint8Array = randomBytes(PORTFOLIO_V2_SALT_LENGTH),
+): Uint8Array {
+  if (salt.length !== PORTFOLIO_V2_SALT_LENGTH) {
+    throw new Error(`salt must be exactly ${PORTFOLIO_V2_SALT_LENGTH} bytes, got ${salt.length}`);
+  }
+  const cipher = createCipheriv("aes-256-gcm", portfolioV2Key(skR, salt), PORTFOLIO_V2_NONCE, {
+    authTagLength: PORTFOLIO_V2_TAG_LENGTH,
+  });
+  cipher.setAAD(portfolioV2Aad(vault));
+  const ct = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return new Uint8Array(Buffer.concat([PORTFOLIO_V2_MAGIC, salt, ct, cipher.getAuthTag()]));
+}
+
+/** Open a V2 portfolio blob sealed for `vault`. */
+export function openPortfolioV2(skR: Uint8Array, vault: string, blob: Uint8Array): Uint8Array {
+  if (!isPortfolioV2(blob) || blob.length < PORTFOLIO_V2_HEADER_LENGTH + PORTFOLIO_V2_TAG_LENGTH) {
+    throw new Error("not a V2 portfolio blob");
+  }
+  const salt = blob.subarray(PORTFOLIO_V2_MAGIC.length, PORTFOLIO_V2_HEADER_LENGTH);
+  const decipher = createDecipheriv("aes-256-gcm", portfolioV2Key(skR, salt), PORTFOLIO_V2_NONCE, {
+    authTagLength: PORTFOLIO_V2_TAG_LENGTH,
+  });
+  decipher.setAAD(portfolioV2Aad(vault));
+  decipher.setAuthTag(blob.subarray(blob.length - PORTFOLIO_V2_TAG_LENGTH));
+  const ct = blob.subarray(PORTFOLIO_V2_HEADER_LENGTH, blob.length - PORTFOLIO_V2_TAG_LENGTH);
+  return new Uint8Array(Buffer.concat([decipher.update(ct), decipher.final()]));
 }
